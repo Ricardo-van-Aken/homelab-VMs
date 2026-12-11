@@ -1,6 +1,7 @@
 {
   "uid": "minecraft",
   "title": "Minecraft",
+  "description": "How a Minecraft server is doing: players, time per tick, entities, chunks, and Java's memory and CPU.",
   "tags": [
     "homelab",
     "minecraft",
@@ -52,6 +53,22 @@
   },
   "panels": [
     {
+      "id": 50,
+      "type": "text",
+      "title": "",
+      "transparent": true,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 2
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "How a Minecraft server is doing: players, time per tick, entities, chunks, and Java's memory and CPU."
+      }
+    },
+    {
       "id": 1,
       "type": "stat",
       "title": "Players online",
@@ -61,7 +78,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 0,
+        "y": 2,
         "w": 4,
         "h": 5
       },
@@ -110,7 +127,7 @@
       },
       "gridPos": {
         "x": 4,
-        "y": 0,
+        "y": 2,
         "w": 5,
         "h": 5
       },
@@ -175,7 +192,7 @@
       },
       "gridPos": {
         "x": 9,
-        "y": 0,
+        "y": 2,
         "w": 5,
         "h": 5
       },
@@ -224,7 +241,7 @@
       },
       "gridPos": {
         "x": 14,
-        "y": 0,
+        "y": 2,
         "w": 5,
         "h": 5
       },
@@ -273,7 +290,7 @@
       },
       "gridPos": {
         "x": 19,
-        "y": 0,
+        "y": 2,
         "w": 5,
         "h": 5
       },
@@ -318,7 +335,7 @@
       "transparent": true,
       "gridPos": {
         "x": 0,
-        "y": 5,
+        "y": 7,
         "w": 24,
         "h": 2
       },
@@ -331,14 +348,14 @@
       "id": 7,
       "type": "timeseries",
       "title": "Memory",
-      "description": "In use rises as the game makes things and drops each time Java cleans up. After a cleanup is the game's real need. The limit is the most Java may take (minecraft_memory). Held by the process is what Linux sees: Java keeps memory it has claimed, so this stays high.",
+      "description": "The lines are explained under the chart.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 0,
-        "y": 7,
+        "y": 9,
         "w": 12,
         "h": 9
       },
@@ -416,14 +433,14 @@
       "id": 8,
       "type": "timeseries",
       "title": "CPU",
-      "description": "What the Java process uses; 100% is one core. Cleaning up memory is the share of time the game stood still for it.",
+      "description": "What the Java process uses, on the left axis in cores: 1 is one core fully busy. Cleaning up memory, on the right axis, is the share of time the game stood still for it.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 12,
-        "y": 7,
+        "y": 9,
         "w": 12,
         "h": 9
       },
@@ -449,7 +466,8 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit",
+          "unit": "suffix: cores",
+          "decimals": 2,
           "min": 0,
           "custom": {
             "fillOpacity": 0,
@@ -460,7 +478,24 @@
             }
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "cleaning up memory"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "legend": {
@@ -480,13 +515,29 @@
       }
     },
     {
+      "id": 51,
+      "type": "text",
+      "title": "",
+      "transparent": true,
+      "gridPos": {
+        "x": 0,
+        "y": 18,
+        "w": 24,
+        "h": 4
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "The lines of the Memory chart:\n\n- **In use**: what the game occupies in Java's memory pool. It rises as the game runs and drops at each cleanup.\n- **After a cleanup**: what the game really needs.\n- **Limit**: the size of the pool (minecraft_memory).\n- **Held by the process**: what Linux sees. Java claims the whole pool at the start and keeps it, and needs a little more outside it, so this stays just above the limit whatever the game uses."
+      }
+    },
+    {
       "id": 9,
       "type": "text",
       "title": "",
       "transparent": true,
       "gridPos": {
         "x": 0,
-        "y": 16,
+        "y": 22,
         "w": 24,
         "h": 2
       },
@@ -506,7 +557,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 18,
+        "y": 24,
         "w": 12,
         "h": 8
       },
@@ -572,7 +623,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 18,
+        "y": 24,
         "w": 6,
         "h": 8
       },
@@ -626,7 +677,7 @@
       },
       "gridPos": {
         "x": 18,
-        "y": 18,
+        "y": 24,
         "w": 6,
         "h": 8
       },
@@ -679,7 +730,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 26,
+        "y": 32,
         "w": 12,
         "h": 8
       },
@@ -739,7 +790,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 26,
+        "y": 32,
         "w": 12,
         "h": 8
       },
@@ -798,7 +849,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 34,
+        "y": 40,
         "w": 24,
         "h": 8
       },

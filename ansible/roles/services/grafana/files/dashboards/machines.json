@@ -1,8 +1,10 @@
 {
   "uid": "machines",
   "title": "Machines",
+  "description": "How much of its memory and CPU each machine uses, and its network traffic. A Proxmox host counts only its own programs, not its VMs.",
   "tags": [
     "homelab",
+    "machines",
     "provisioned"
   ],
   "schemaVersion": 39,
@@ -12,246 +14,159 @@
     "from": "now-6h",
     "to": "now"
   },
-  "refresh": "1m",
+  "refresh": "30s",
   "timezone": "browser",
   "graphTooltip": 1,
+  "links": [
+    {
+      "type": "dashboards",
+      "title": "Machines",
+      "tags": [
+        "machines"
+      ],
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": true
+    }
+  ],
   "templating": {
-    "list": [
-      {
-        "name": "host",
-        "label": "Machine",
-        "type": "query",
-        "datasource": {
-          "type": "prometheus",
-          "uid": "prometheus"
-        },
-        "query": {
-          "query": "label_values(node_uname_info, instance)",
-          "refId": "A"
-        },
-        "definition": "label_values(node_uname_info, instance)",
-        "refresh": 2,
-        "sort": 1,
-        "includeAll": false,
-        "multi": false
-      },
-      {
-        "name": "hypervisor",
-        "label": "Host",
-        "type": "query",
-        "datasource": {
-          "type": "prometheus",
-          "uid": "prometheus"
-        },
-        "query": {
-          "query": "label_values(container_memory_rss{vm!=\"\"}, instance)",
-          "refId": "A"
-        },
-        "definition": "label_values(container_memory_rss{vm!=\"\"}, instance)",
-        "refresh": 2,
-        "sort": 1,
-        "hide": 2,
-        "includeAll": true,
-        "multi": true,
-        "current": {
-          "text": "All",
-          "value": "$__all"
-        }
-      },
-      {
-        "name": "search",
-        "label": "Search logs",
-        "type": "textbox",
-        "query": "",
-        "current": {
-          "text": "",
-          "value": ""
-        }
-      }
-    ]
+    "list": []
   },
   "panels": [
     {
-      "id": 21,
-      "type": "barchart",
-      "repeat": "hypervisor",
-      "repeatDirection": "v",
-      "title": "Memory of $hypervisor, by who it is reserved for",
-      "description": "Each VM is the memory it was given, used inside the VM or not. ZFS cache is what the host keeps of files it read. The host itself is everything else in use on the host. Not reserved is what is left. A VM without an agent is not shown.",
+      "id": 50,
+      "type": "text",
+      "title": "",
+      "transparent": true,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 2
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "How much of its memory and CPU each machine uses, and its network traffic. A Proxmox host counts only its own programs, not its VMs."
+      }
+    },
+    {
+      "id": 40,
+      "type": "stat",
+      "title": "Network received",
+      "description": "What all machines together receive, as last measured. Traffic between two of them is counted at both.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 0,
-        "y": 0,
-        "w": 12,
-        "h": 5
+        "y": 2,
+        "w": 6,
+        "h": 4
       },
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (vm) (label_replace(node_memory_MemTotal_bytes, \"vm\", \"$1\", \"instance\", \"(.+)\") and on (vm) container_memory_working_set_bytes{instance=\"$hypervisor\",vm!=\"\"})",
-          "legendFormat": "{{vm}}",
-          "instant": true,
+          "expr": "sum(sum by (instance) (irate(node_network_receive_bytes_total{device=~\"vmbr.*\"}[2m])) or sum by (instance) (irate(node_network_receive_bytes_total{device=~\"(en|eth|wl|nic).*\"}[2m]))) * 8",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
-          }
-        },
-        {
-          "refId": "B",
-          "expr": "clamp_min(sum(node_memory_MemTotal_bytes{instance=\"$hypervisor\"} - node_memory_MemAvailable_bytes{instance=\"$hypervisor\"}) - sum(container_memory_working_set_bytes{instance=\"$hypervisor\",vm!=\"\"}) - sum(node_zfs_arc_size{instance=\"$hypervisor\"} or vector(0)), 0)",
-          "legendFormat": "the host itself",
-          "instant": true,
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          }
-        },
-        {
-          "refId": "D",
-          "expr": "sum(node_zfs_arc_size{instance=\"$hypervisor\"})",
-          "legendFormat": "ZFS cache",
-          "instant": true,
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          }
-        },
-        {
-          "refId": "C",
-          "expr": "clamp_min(sum(node_memory_MemAvailable_bytes{instance=\"$hypervisor\"}) - sum(label_replace(node_memory_MemTotal_bytes, \"vm\", \"$1\", \"instance\", \"(.+)\") and on (vm) container_memory_working_set_bytes{instance=\"$hypervisor\",vm!=\"\"}) + sum(container_memory_working_set_bytes{instance=\"$hypervisor\",vm!=\"\"}), 0)",
-          "legendFormat": "not reserved",
-          "instant": true,
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          }
-        }
-      ],
-      "transformations": [
-        {
-          "id": "joinByField",
-          "options": {
-            "byField": "Time",
-            "mode": "outer"
           }
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "bytes",
+          "unit": "bps",
+          "decimals": 1,
           "min": 0,
           "color": {
-            "mode": "palette-classic"
-          },
-          "custom": {
-            "fillOpacity": 80,
-            "lineWidth": 0
+            "mode": "fixed",
+            "fixedColor": "blue"
           }
         },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Time"
-            },
-            "properties": [
-              {
-                "id": "custom.axisPlacement",
-                "value": "hidden"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "the host itself"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#b877d9"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "not reserved"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#5a5a5a"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "ZFS cache"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#8a6fb0"
-                }
-              }
-            ]
-          }
-        ]
+        "overrides": []
       },
       "options": {
-        "orientation": "horizontal",
-        "stacking": "normal",
-        "xField": "Time",
-        "showValue": "never",
-        "barWidth": 0.9,
-        "xTickLabelMaxLength": 0,
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
         },
-        "tooltip": {
-          "mode": "single",
-          "sort": "desc"
-        }
+        "graphMode": "area",
+        "colorMode": "value",
+        "textMode": "value",
+        "justifyMode": "center"
       }
     },
     {
-      "id": 22,
-      "type": "barchart",
-      "repeat": "hypervisor",
-      "repeatDirection": "v",
-      "title": "CPU of $hypervisor, by who uses it",
-      "description": "The whole bar is all of the host's cores, over the last five minutes. Each VM is what its virtual machine uses on the host. The host itself is everything else that was busy.",
+      "id": 41,
+      "type": "stat",
+      "title": "Network sent",
+      "description": "What all machines together send, as last measured. Traffic between two of them is counted at both.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 2,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(sum by (instance) (irate(node_network_transmit_bytes_total{device=~\"vmbr.*\"}[2m])) or sum by (instance) (irate(node_network_transmit_bytes_total{device=~\"(en|eth|wl|nic).*\"}[2m]))) * 8",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bps",
+          "decimals": 1,
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "graphMode": "area",
+        "colorMode": "value",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 42,
+      "type": "stat",
+      "title": "Memory in use",
+      "description": "Memory that programs hold on all machines together: inside each VM, and on a Proxmox host its own programs. File cache and ZFS cache are not counted.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 12,
-        "y": 0,
-        "w": 12,
-        "h": 5
+        "y": 2,
+        "w": 6,
+        "h": 4
       },
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (vm) (rate(container_cpu_usage_seconds_total{instance=\"$hypervisor\",vm!=\"\"}[5m])) / scalar(count(count by (cpu) (node_cpu_seconds_total{instance=\"$hypervisor\"})))",
-          "legendFormat": "{{vm}}",
-          "instant": true,
+          "expr": "sum(clamp_min(sum by (instance) (node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes) - (sum by (instance) (container_memory_working_set_bytes{vm!=\"\"}) or sum by (instance) (node_memory_MemTotal_bytes) * 0) - (sum by (instance) (node_zfs_arc_size) or sum by (instance) (node_memory_MemTotal_bytes) * 0), 0))",
+          "legendFormat": "in use",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -259,130 +174,117 @@
         },
         {
           "refId": "B",
-          "expr": "clamp_min(1 - avg(rate(node_cpu_seconds_total{instance=\"$hypervisor\",mode=\"idle\"}[5m])) - sum(rate(container_cpu_usage_seconds_total{instance=\"$hypervisor\",vm!=\"\"}[5m])) / scalar(count(count by (cpu) (node_cpu_seconds_total{instance=\"$hypervisor\"}))), 0)",
-          "legendFormat": "the host itself",
-          "instant": true,
+          "expr": "sum(node_memory_MemTotal_bytes unless on (instance) label_replace(container_memory_working_set_bytes{vm!=\"\"}, \"instance\", \"$1\", \"vm\", \"(.+)\"))",
+          "legendFormat": "limit",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
-          }
-        },
-        {
-          "refId": "C",
-          "expr": "avg(rate(node_cpu_seconds_total{instance=\"$hypervisor\",mode=\"idle\"}[5m]))",
-          "legendFormat": "idle",
-          "instant": true,
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          }
-        }
-      ],
-      "transformations": [
-        {
-          "id": "joinByField",
-          "options": {
-            "byField": "Time",
-            "mode": "outer"
           }
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit",
+          "unit": "bytes",
+          "decimals": 1,
           "min": 0,
-          "max": 1,
           "color": {
-            "mode": "palette-classic"
-          },
-          "custom": {
-            "fillOpacity": 80,
-            "lineWidth": 0
+            "mode": "fixed",
+            "fixedColor": "blue"
           }
         },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Time"
-            },
-            "properties": [
-              {
-                "id": "custom.axisPlacement",
-                "value": "hidden"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "the host itself"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#b877d9"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "idle"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#5a5a5a"
-                }
-              }
-            ]
-          }
-        ]
+        "overrides": []
       },
       "options": {
-        "orientation": "horizontal",
-        "stacking": "normal",
-        "xField": "Time",
-        "showValue": "never",
-        "barWidth": 0.9,
-        "xTickLabelMaxLength": 0,
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
         },
-        "tooltip": {
-          "mode": "single",
-          "sort": "desc"
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "value_and_name",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 43,
+      "type": "stat",
+      "title": "CPU in use",
+      "description": "Cores kept busy on all machines together, as last measured: 1 is one core fully busy. A Proxmox host counts its own programs only, so no VM is counted twice.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 2,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(clamp_min(sum by (instance) (irate(node_cpu_seconds_total{mode!=\"idle\"}[2m])) - (sum by (instance) (irate(container_cpu_usage_seconds_total{vm!=\"\"}[2m])) or sum by (instance) (node_memory_MemTotal_bytes) * 0), 0))",
+          "legendFormat": "in use",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "count(count by (instance, cpu) (node_cpu_seconds_total) unless on (instance) label_replace(container_memory_working_set_bytes{vm!=\"\"}, \"instance\", \"$1\", \"vm\", \"(.+)\"))",
+          "legendFormat": "limit",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
         }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: cores",
+          "decimals": 2,
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "value_and_name",
+        "justifyMode": "center"
       }
     },
     {
       "id": 2,
       "type": "bargauge",
       "title": "Memory in use",
-      "description": "Memory that programs hold and cannot be freed: total minus available. File cache is not counted.",
+      "description": "Share of each machine's memory that programs hold and cannot be freed: total minus available. File cache is not counted. A Proxmox host counts its own programs only, not its VMs or its ZFS cache, against what is left after the memory given to its VMs.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 0,
-        "y": 5,
+        "y": 6,
         "w": 12,
         "h": 12
       },
       "targets": [
         {
           "refId": "A",
-          "expr": "1 - node_memory_MemAvailable_bytes{instance!~\"$hypervisor\"} / node_memory_MemTotal_bytes{instance!~\"$hypervisor\"}",
-          "legendFormat": "{{instance}}",
+          "expr": "clamp_max(clamp_min(sum by (instance) (node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes) - (sum by (instance) (container_memory_working_set_bytes{vm!=\"\"}) or sum by (instance) (node_memory_MemTotal_bytes) * 0) - (sum by (instance) (node_zfs_arc_size) or sum by (instance) (node_memory_MemTotal_bytes) * 0), 0) / clamp_min(sum by (instance) (node_memory_MemTotal_bytes) - (sum by (instance) (label_replace(sum by (host) (label_replace(node_memory_MemTotal_bytes, \"vm\", \"$1\", \"instance\", \"(.+)\") * on (vm) group_left (host) group by (vm, host) (label_replace(container_memory_working_set_bytes{vm!=\"\"}, \"host\", \"$1\", \"instance\", \"(.+)\"))), \"instance\", \"$1\", \"host\", \"(.+)\")) or sum by (instance) (node_memory_MemTotal_bytes) * 0), 1), 1) * on (instance) group_left (limit) count_values by (instance) (\"limit\", round(clamp_min(sum by (instance) (node_memory_MemTotal_bytes) - (sum by (instance) (label_replace(sum by (host) (label_replace(node_memory_MemTotal_bytes, \"vm\", \"$1\", \"instance\", \"(.+)\") * on (vm) group_left (host) group by (vm, host) (label_replace(container_memory_working_set_bytes{vm!=\"\"}, \"host\", \"$1\", \"instance\", \"(.+)\"))), \"instance\", \"$1\", \"host\", \"(.+)\")) or sum by (instance) (node_memory_MemTotal_bytes) * 0), 0) / 2^30 * 10) / 10)",
+          "legendFormat": "{{instance}} (of {{limit}} GiB)",
           "instant": true,
           "datasource": {
             "type": "prometheus",
@@ -429,22 +331,22 @@
       "id": 3,
       "type": "bargauge",
       "title": "CPU in use",
-      "description": "Share of all cores that was busy over the last five minutes.",
+      "description": "Share of each machine's cores that was busy when last measured. A Proxmox host counts its own programs only, not its VMs.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 12,
-        "y": 5,
+        "y": 6,
         "w": 12,
         "h": 12
       },
       "targets": [
         {
           "refId": "A",
-          "expr": "1 - avg by (instance) (rate(node_cpu_seconds_total{instance!~\"$hypervisor\",mode=\"idle\"}[5m]))",
-          "legendFormat": "{{instance}}",
+          "expr": "clamp_min(1 - avg by (instance) (irate(node_cpu_seconds_total{mode=\"idle\"}[2m])) - (sum by (instance) (irate(container_cpu_usage_seconds_total{vm!=\"\"}[2m])) or sum by (instance) (node_memory_MemTotal_bytes) * 0) / count by (instance) (count by (instance, cpu) (node_cpu_seconds_total)), 0) * on (instance) group_left (cores) count_values by (instance) (\"cores\", count by (instance) (count by (instance, cpu) (node_cpu_seconds_total)))",
+          "legendFormat": "{{instance}} (of {{cores}} cores)",
           "instant": true,
           "datasource": {
             "type": "prometheus",
@@ -488,41 +390,25 @@
       }
     },
     {
-      "id": 4,
-      "type": "text",
-      "title": "",
-      "transparent": true,
-      "gridPos": {
-        "x": 0,
-        "y": 21,
-        "w": 24,
-        "h": 2
-      },
-      "options": {
-        "mode": "markdown",
-        "content": "## $host: CPU and memory"
-      }
-    },
-    {
-      "id": 5,
+      "id": 32,
       "type": "timeseries",
-      "title": "CPU by kind",
-      "description": "Share of all cores, by what the time went to.",
+      "title": "Memory in use over time",
+      "description": "Share of each machine's memory that programs hold, over the chosen period. A Proxmox host counts its own programs only, not its VMs or its ZFS cache, against what is left after the memory given to its VMs.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 0,
-        "y": 23,
+        "y": 18,
         "w": 12,
-        "h": 8
+        "h": 9
       },
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (mode) (rate(node_cpu_seconds_total{instance=\"$host\",mode!=\"idle\"}[$__rate_interval])) / scalar(count(count by (cpu) (node_cpu_seconds_total{instance=\"$host\"})))",
-          "legendFormat": "{{mode}}",
+          "expr": "clamp_max(clamp_min(sum by (instance) (node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes) - (sum by (instance) (container_memory_working_set_bytes{vm!=\"\"}) or sum by (instance) (node_memory_MemTotal_bytes) * 0) - (sum by (instance) (node_zfs_arc_size) or sum by (instance) (node_memory_MemTotal_bytes) * 0), 0) / clamp_min(sum by (instance) (node_memory_MemTotal_bytes) - (sum by (instance) (label_replace(sum by (host) (label_replace(node_memory_MemTotal_bytes, \"vm\", \"$1\", \"instance\", \"(.+)\") * on (vm) group_left (host) group by (vm, host) (label_replace(container_memory_working_set_bytes{vm!=\"\"}, \"host\", \"$1\", \"instance\", \"(.+)\"))), \"instance\", \"$1\", \"host\", \"(.+)\")) or sum by (instance) (node_memory_MemTotal_bytes) * 0), 1), 1) * on (instance) group_left (limit) count_values by (instance) (\"limit\", round(clamp_min(sum by (instance) (node_memory_MemTotal_bytes) - (sum by (instance) (label_replace(sum by (host) (label_replace(node_memory_MemTotal_bytes, \"vm\", \"$1\", \"instance\", \"(.+)\") * on (vm) group_left (host) group by (vm, host) (label_replace(container_memory_working_set_bytes{vm!=\"\"}, \"host\", \"$1\", \"instance\", \"(.+)\"))), \"instance\", \"$1\", \"host\", \"(.+)\")) or sum by (instance) (node_memory_MemTotal_bytes) * 0), 0) / 2^30 * 10) / 10)",
+          "legendFormat": "{{instance}} (of {{limit}} GiB)",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -533,94 +419,9 @@
         "defaults": {
           "unit": "percentunit",
           "min": 0,
+          "max": 1,
           "custom": {
-            "fillOpacity": 30,
-            "lineWidth": 1,
-            "showPoints": "never",
-            "stacking": {
-              "mode": "normal",
-              "group": "A"
-            }
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "right",
-          "sortBy": "Last *",
-          "sortDesc": true,
-          "calcs": [
-            "lastNotNull",
-            "max"
-          ]
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      }
-    },
-    {
-      "id": 6,
-      "type": "timeseries",
-      "title": "Memory",
-      "description": "In use is what programs hold. File cache is memory Linux fills with files it has read and gives back when programs need it, so in use plus cache normally adds up to the total.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 23,
-        "w": 12,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "node_memory_MemTotal_bytes{instance=\"$host\"} - node_memory_MemAvailable_bytes{instance=\"$host\"}",
-          "legendFormat": "in use",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          }
-        },
-        {
-          "refId": "B",
-          "expr": "node_memory_Cached_bytes{instance=\"$host\"} + node_memory_Buffers_bytes{instance=\"$host\"} + node_memory_SReclaimable_bytes{instance=\"$host\"}",
-          "legendFormat": "file cache",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          }
-        },
-        {
-          "refId": "C",
-          "expr": "node_memory_MemFree_bytes{instance=\"$host\"}",
-          "legendFormat": "free",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          }
-        },
-        {
-          "refId": "D",
-          "expr": "node_memory_SwapTotal_bytes{instance=\"$host\"} - node_memory_SwapFree_bytes{instance=\"$host\"}",
-          "legendFormat": "swap in use",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          }
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "bytes",
-          "min": 0,
-          "custom": {
-            "fillOpacity": 8,
+            "fillOpacity": 0,
             "lineWidth": 1,
             "showPoints": "never",
             "stacking": {
@@ -634,8 +435,11 @@
         "legend": {
           "displayMode": "table",
           "placement": "right",
+          "sortBy": "Mean",
+          "sortDesc": true,
           "calcs": [
             "lastNotNull",
+            "mean",
             "max"
           ]
         },
@@ -646,40 +450,25 @@
       }
     },
     {
-      "id": 7,
-      "type": "text",
-      "title": "",
-      "transparent": true,
-      "gridPos": {
-        "x": 0,
-        "y": 31,
-        "w": 24,
-        "h": 2
-      },
-      "options": {
-        "mode": "markdown",
-        "content": "## $host: is the file cache large enough?"
-      }
-    },
-    {
-      "id": 23,
-      "type": "stat",
-      "title": "File cache now",
-      "description": "Memory Linux has filled with files it read, to answer the next read without the disk. It gives this back when programs need memory.",
+      "id": 33,
+      "type": "timeseries",
+      "title": "CPU in use over time",
+      "description": "Share of each machine's cores that was busy, over the chosen period. A Proxmox host counts its own programs only, not its VMs.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 0,
-        "y": 33,
-        "w": 6,
-        "h": 5
+        "x": 12,
+        "y": 18,
+        "w": 12,
+        "h": 9
       },
       "targets": [
         {
           "refId": "A",
-          "expr": "node_memory_Cached_bytes{instance=\"$host\"} + node_memory_Buffers_bytes{instance=\"$host\"} + node_memory_SReclaimable_bytes{instance=\"$host\"}",
+          "expr": "clamp_min(1 - avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[$__rate_interval])) - (sum by (instance) (rate(container_cpu_usage_seconds_total{vm!=\"\"}[$__rate_interval])) or sum by (instance) (node_memory_MemTotal_bytes) * 0) / count by (instance) (count by (instance, cpu) (node_cpu_seconds_total)), 0) * on (instance) group_left (cores) count_values by (instance) (\"cores\", count by (instance) (count by (instance, cpu) (node_cpu_seconds_total)))",
+          "legendFormat": "{{instance}} (of {{cores}} cores)",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -688,112 +477,112 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "bytes",
-          "decimals": 1,
+          "unit": "percentunit",
           "min": 0,
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "blue"
+          "max": 1,
+          "custom": {
+            "fillOpacity": 0,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none"
+            }
           }
         },
         "overrides": []
       },
       "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "sortBy": "Mean",
+          "sortDesc": true,
+          "calcs": [
+            "lastNotNull",
+            "mean",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 34,
+      "type": "bargauge",
+      "title": "Network received now",
+      "description": "What each machine receives on its network cards, as last measured. Tunnels and Docker's own networks are left out, so nothing is counted twice. A Proxmox host counts its own traffic only, not its VMs'.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 27,
+        "w": 12,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum by (instance) (irate(node_network_receive_bytes_total{device=~\"vmbr.*\"}[2m])) or sum by (instance) (irate(node_network_receive_bytes_total{device=~\"(en|eth|wl|nic).*\"}[2m]))) * 8",
+          "legendFormat": "{{instance}}",
+          "instant": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bps",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
           ]
-        },
-        "graphMode": "area",
-        "colorMode": "value",
-        "textMode": "value",
-        "justifyMode": "center"
-      }
-    },
-    {
-      "id": 8,
-      "type": "stat",
-      "title": "Read from disk again",
-      "description": "Pages per second that were dropped from the cache and then needed again, as the average over the period shown. Linux keeps no hit rate for its file cache; this is the miss that counts. Green: under 10. Red: over 100, the cache is too small.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 6,
-        "y": 33,
-        "w": 6,
-        "h": 5
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "rate(node_vmstat_workingset_refault_file{instance=\"$host\"}[$__rate_interval])",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          }
         }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "suffix: pages/s",
-          "decimals": 1,
-          "min": 0,
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "orange",
-                "value": 10
-              },
-              {
-                "color": "red",
-                "value": 100
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "mean"
-          ]
-        },
-        "graphMode": "area",
-        "colorMode": "value",
-        "textMode": "value",
-        "justifyMode": "center"
       }
     },
     {
-      "id": 9,
-      "type": "stat",
-      "title": "Time lost waiting for memory",
-      "description": "Share of time in which at least one program stood still because memory was short, as the average over the period shown. Green: under 1%. Red: over 5%.",
+      "id": 35,
+      "type": "bargauge",
+      "title": "Network sent now",
+      "description": "What each machine sends on its network cards, as last measured. Tunnels and Docker's own networks are left out, so nothing is counted twice. A Proxmox host counts its own traffic only, not its VMs'.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 12,
-        "y": 33,
-        "w": 6,
-        "h": 5
+        "y": 27,
+        "w": 12,
+        "h": 12
       },
       "targets": [
         {
           "refId": "A",
-          "expr": "rate(node_pressure_memory_waiting_seconds_total{instance=\"$host\"}[$__rate_interval])",
+          "expr": "(sum by (instance) (irate(node_network_transmit_bytes_total{device=~\"vmbr.*\"}[2m])) or sum by (instance) (irate(node_network_transmit_bytes_total{device=~\"(en|eth|wl|nic).*\"}[2m]))) * 8",
+          "legendFormat": "{{instance}}",
+          "instant": true,
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -802,26 +591,14 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit",
-          "decimals": 2,
+          "unit": "bps",
           "min": 0,
-          "color": {
-            "mode": "thresholds"
-          },
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
                 "color": "green",
                 "value": null
-              },
-              {
-                "color": "orange",
-                "value": 0.01
-              },
-              {
-                "color": "red",
-                "value": 0.05
               }
             ]
           }
@@ -829,256 +606,35 @@
         "overrides": []
       },
       "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
         "reduceOptions": {
           "calcs": [
-            "mean"
+            "lastNotNull"
           ]
-        },
-        "graphMode": "area",
-        "colorMode": "value",
-        "textMode": "value",
-        "justifyMode": "center"
-      }
-    },
-    {
-      "id": 10,
-      "type": "stat",
-      "title": "Swapping",
-      "description": "Pages per second moved to and from swap, as the average over the period shown. Anything steady above zero means the machine is short of memory.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 18,
-        "y": 33,
-        "w": 6,
-        "h": 5
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "rate(node_vmstat_pswpout{instance=\"$host\"}[$__rate_interval]) + rate(node_vmstat_pswpin{instance=\"$host\"}[$__rate_interval])",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          }
         }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "suffix: pages/s",
-          "decimals": 1,
-          "min": 0,
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "orange",
-                "value": 1
-              },
-              {
-                "color": "red",
-                "value": 50
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "mean"
-          ]
-        },
-        "graphMode": "area",
-        "colorMode": "value",
-        "textMode": "value",
-        "justifyMode": "center"
       }
     },
     {
-      "id": 11,
-      "type": "text",
-      "title": "",
-      "transparent": true,
-      "gridPos": {
-        "x": 0,
-        "y": 40,
-        "w": 24,
-        "h": 2
-      },
-      "options": {
-        "mode": "markdown",
-        "content": "## $host: ZFS cache (machines with a pool)"
-      }
-    },
-    {
-      "id": 12,
+      "id": 25,
       "type": "timeseries",
-      "title": "ZFS cache hit rate",
-      "description": "Share of reads answered from the ZFS cache (ARC) without touching the disks.",
+      "title": "Network received over time",
+      "description": "What each machine receives on its network cards, over the chosen period. Tunnels and Docker's own networks are left out, so nothing is counted twice. A Proxmox host counts its own traffic only, not its VMs'.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 0,
-        "y": 42,
-        "w": 12,
-        "h": 7
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "rate(node_zfs_arc_hits{instance=\"$host\"}[$__rate_interval]) / (rate(node_zfs_arc_hits{instance=\"$host\"}[$__rate_interval]) + rate(node_zfs_arc_misses{instance=\"$host\"}[$__rate_interval]))",
-          "legendFormat": "hit rate",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          }
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percentunit",
-          "min": 0,
-          "custom": {
-            "fillOpacity": 8,
-            "lineWidth": 1,
-            "showPoints": "never",
-            "stacking": {
-              "mode": "none"
-            }
-          },
-          "max": 1
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "right",
-          "calcs": [
-            "lastNotNull",
-            "max"
-          ]
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      }
-    },
-    {
-      "id": 13,
-      "type": "timeseries",
-      "title": "ZFS cache size",
-      "description": "How large the ZFS cache is, and the most it may grow to.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 42,
-        "w": 12,
-        "h": 7
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "node_zfs_arc_size{instance=\"$host\"}",
-          "legendFormat": "size",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          }
-        },
-        {
-          "refId": "B",
-          "expr": "node_zfs_arc_c_max{instance=\"$host\"}",
-          "legendFormat": "limit",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          }
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "bytes",
-          "min": 0,
-          "custom": {
-            "fillOpacity": 8,
-            "lineWidth": 1,
-            "showPoints": "never",
-            "stacking": {
-              "mode": "none"
-            }
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "right",
-          "calcs": [
-            "lastNotNull",
-            "max"
-          ]
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      }
-    },
-    {
-      "id": 14,
-      "type": "text",
-      "title": "",
-      "transparent": true,
-      "gridPos": {
-        "x": 0,
-        "y": 49,
-        "w": 24,
-        "h": 2
-      },
-      "options": {
-        "mode": "markdown",
-        "content": "## $host: programs and applications"
-      }
-    },
-    {
-      "id": 15,
-      "type": "timeseries",
-      "title": "CPU by program",
-      "description": "The fifteen programs that use the most CPU, each as its own line. 100% is one core; processes with the same name count as one.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 51,
+        "y": 39,
         "w": 12,
         "h": 9
       },
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(15, sum by (groupname) (rate(namedprocess_namegroup_cpu_seconds_total{instance=\"$host\"}[$__rate_interval])))",
-          "legendFormat": "{{groupname}}",
+          "expr": "(sum by (instance) (rate(node_network_receive_bytes_total{device=~\"vmbr.*\"}[$__rate_interval])) or sum by (instance) (rate(node_network_receive_bytes_total{device=~\"(en|eth|wl|nic).*\"}[$__rate_interval]))) * 8",
+          "legendFormat": "{{instance}}",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -1087,7 +643,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit",
+          "unit": "bps",
           "min": 0,
           "custom": {
             "fillOpacity": 0,
@@ -1104,10 +660,11 @@
         "legend": {
           "displayMode": "table",
           "placement": "right",
-          "sortBy": "Last *",
+          "sortBy": "Mean",
           "sortDesc": true,
           "calcs": [
             "lastNotNull",
+            "mean",
             "max"
           ]
         },
@@ -1118,25 +675,25 @@
       }
     },
     {
-      "id": 16,
+      "id": 26,
       "type": "timeseries",
-      "title": "Memory by program",
-      "description": "The fifteen programs that hold the most memory, each as its own line. File cache is not counted; processes with the same name count as one.",
+      "title": "Network sent over time",
+      "description": "What each machine sends on its network cards, over the chosen period. Tunnels and Docker's own networks are left out, so nothing is counted twice. A Proxmox host counts its own traffic only, not its VMs'.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 12,
-        "y": 51,
+        "y": 39,
         "w": 12,
         "h": 9
       },
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(15, namedprocess_namegroup_memory_bytes{instance=\"$host\",memtype=\"resident\"})",
-          "legendFormat": "{{groupname}}",
+          "expr": "(sum by (instance) (rate(node_network_transmit_bytes_total{device=~\"vmbr.*\"}[$__rate_interval])) or sum by (instance) (rate(node_network_transmit_bytes_total{device=~\"(en|eth|wl|nic).*\"}[$__rate_interval]))) * 8",
+          "legendFormat": "{{instance}}",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -1145,7 +702,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "bytes",
+          "unit": "bps",
           "min": 0,
           "custom": {
             "fillOpacity": 0,
@@ -1162,10 +719,11 @@
         "legend": {
           "displayMode": "table",
           "placement": "right",
-          "sortBy": "Last *",
+          "sortBy": "Mean",
           "sortDesc": true,
           "calcs": [
             "lastNotNull",
+            "mean",
             "max"
           ]
         },
@@ -1173,236 +731,6 @@
           "mode": "multi",
           "sort": "desc"
         }
-      }
-    },
-    {
-      "id": 24,
-      "type": "timeseries",
-      "title": "CPU by application",
-      "description": "Each container and each systemd service as one, with all the processes it runs, stacked. On the Proxmox host each VM is one. 100% is one core. Docker's own services are one, and Ubuntu's own (systemd, SSH, cron, upgrades and the like) are one.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 60,
-        "w": 12,
-        "h": 9
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "sum by (name) (rate(container_cpu_usage_seconds_total{instance=\"$host\",name!=\"\"}[$__rate_interval]))",
-          "legendFormat": "{{name}} (container)",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          }
-        },
-        {
-          "refId": "B",
-          "expr": "sum by (service) (label_replace(label_replace(label_replace(rate(container_cpu_usage_seconds_total{instance=\"$host\",name=\"\",id=~\"/system.slice/[^/]+[.]service\"}[$__rate_interval]), \"service\", \"$1\", \"id\", \"/system.slice/(.+)[.]service\"), \"service\", \"Docker\", \"id\", \"/system.slice/(docker|containerd)[.]service\"), \"service\", \"system utilities\", \"id\", \"/system.slice/(systemd-.*|ssh|cron|dbus|polkit|rsyslog|unattended-upgrades|apt-.*|networkd-dispatcher|qemu-guest-agent|chrony|irqbalance|multipathd|udisks2)[.]service\"))",
-          "legendFormat": "{{service}}",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          }
-        },
-        {
-          "refId": "C",
-          "expr": "sum by (vm) (rate(container_cpu_usage_seconds_total{instance=\"$host\",vm!=\"\"}[$__rate_interval]))",
-          "legendFormat": "{{vm}}",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          }
-        },
-        {
-          "refId": "D",
-          "expr": "sum(rate(container_cpu_usage_seconds_total{instance=\"$host\",id=\"/user.slice\"}[$__rate_interval]))",
-          "legendFormat": "logged-in users",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          }
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percentunit",
-          "min": 0,
-          "custom": {
-            "fillOpacity": 30,
-            "lineWidth": 1,
-            "showPoints": "never",
-            "stacking": {
-              "mode": "normal",
-              "group": "A"
-            }
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "right",
-          "sortBy": "Last *",
-          "sortDesc": true,
-          "calcs": [
-            "lastNotNull",
-            "max"
-          ]
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      }
-    },
-    {
-      "id": 19,
-      "type": "timeseries",
-      "title": "Memory by application",
-      "description": "Each container and each systemd service as one, with all the processes it runs, stacked. On the Proxmox host each VM is one. Docker's own services are one, and Ubuntu's own are one. Counted is what an application needs to keep running, as Kubernetes measures it (the working set): its own data, memory it shares, kernel memory used for it, and the files it is using. Files it read and no longer uses are not counted. The Max column is what to size the machine for. Everything else is the kernel and processes outside the applications listed.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 60,
-        "w": 12,
-        "h": 9
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "sum by (name) (container_memory_working_set_bytes{instance=\"$host\",name!=\"\"})",
-          "legendFormat": "{{name}} (container)",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          }
-        },
-        {
-          "refId": "B",
-          "expr": "topk(100, sum by (service) (label_replace(label_replace(label_replace(container_memory_working_set_bytes{instance=\"$host\",name=\"\",id=~\"/system.slice/[^/]+[.]service\"}, \"service\", \"$1\", \"id\", \"/system.slice/(.+)[.]service\"), \"service\", \"Docker\", \"id\", \"/system.slice/(docker|containerd)[.]service\"), \"service\", \"system utilities\", \"id\", \"/system.slice/(systemd-.*|ssh|cron|dbus|polkit|rsyslog|unattended-upgrades|apt-.*|networkd-dispatcher|qemu-guest-agent|chrony|irqbalance|multipathd|udisks2)[.]service\")))",
-          "legendFormat": "{{service}}",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          }
-        },
-        {
-          "refId": "C",
-          "expr": "sum by (vm) (container_memory_working_set_bytes{instance=\"$host\",vm!=\"\"})",
-          "legendFormat": "{{vm}}",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          }
-        },
-        {
-          "refId": "D",
-          "expr": "container_memory_working_set_bytes{instance=\"$host\",id=\"/user.slice\"}",
-          "legendFormat": "logged-in users",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          }
-        },
-        {
-          "refId": "E",
-          "expr": "clamp_min(sum(container_memory_working_set_bytes{instance=\"$host\",id=\"/\"}) - (sum(container_memory_working_set_bytes{instance=\"$host\",name!=\"\"}) or vector(0)) - (sum(container_memory_working_set_bytes{instance=\"$host\",name=\"\",id=~\"/system.slice/[^/]+[.]service\"}) or vector(0)) - (sum(container_memory_working_set_bytes{instance=\"$host\",vm!=\"\"}) or vector(0)) - (sum(container_memory_working_set_bytes{instance=\"$host\",id=\"/user.slice\"}) or vector(0)), 0)",
-          "legendFormat": "everything else",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          }
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "bytes",
-          "min": 0,
-          "custom": {
-            "fillOpacity": 30,
-            "lineWidth": 1,
-            "showPoints": "never",
-            "stacking": {
-              "mode": "normal",
-              "group": "A"
-            }
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "right",
-          "sortBy": "Last *",
-          "sortDesc": true,
-          "calcs": [
-            "lastNotNull",
-            "max"
-          ]
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      }
-    },
-    {
-      "id": 17,
-      "type": "text",
-      "title": "",
-      "transparent": true,
-      "gridPos": {
-        "x": 0,
-        "y": 69,
-        "w": 24,
-        "h": 2
-      },
-      "options": {
-        "mode": "markdown",
-        "content": "## $host: logs"
-      }
-    },
-    {
-      "id": 18,
-      "type": "logs",
-      "title": "Logs",
-      "description": "The system's journal and the containers' output. Type in Search to filter.",
-      "datasource": {
-        "type": "loki",
-        "uid": "loki"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 71,
-        "w": 24,
-        "h": 14
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "{__tenant_id__=\"$host\", source=~\".+\"} |= \"$search\"",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki"
-          }
-        }
-      ],
-      "options": {
-        "showTime": true,
-        "wrapLogMessage": true,
-        "sortOrder": "Descending",
-        "enableLogDetails": true,
-        "dedupStrategy": "none"
       }
     }
   ]

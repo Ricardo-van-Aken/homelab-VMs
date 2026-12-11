@@ -79,5 +79,11 @@ loki.write "monitoring" {
 	endpoint {
 		url          = "{{ alloy_logs_url }}"
 		bearer_token = "{{ alloy_token }}"
+{% if alloy_logs_server_name %}
+
+		tls_config {
+			server_name = "{{ alloy_logs_server_name }}"
+		}
+{% endif %}
 	}
 }

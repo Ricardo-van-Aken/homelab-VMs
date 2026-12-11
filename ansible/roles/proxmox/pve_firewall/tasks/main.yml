@@ -14,8 +14,9 @@
       - fw.out_only | rejectattr('dest', 'defined') | list | length == 0
     fail_msg: "{{ item }}: firewall needs lan in dns/all/none, a proto on every rule with a port, and dest on out_only"
   vars:
-    fw: "{{ pve_firewall_vm_defaults | combine(hostvars[item].pve_vm.firewall | default({})) }}"
-  loop: "{{ groups['vms'] }}"
+    spec: "{{ hostvars[item].pve_vm | default(hostvars[item].pve_ct) }}"
+    fw: "{{ pve_firewall_vm_defaults | combine(spec.firewall | default({})) }}"
+  loop: "{{ pve_firewall_guests }}"
 
 - name: Create the staging directory
   ansible.builtin.file:
@@ -32,7 +33,7 @@
     owner: root
     group: root
     mode: "0600"
-  loop: "{{ groups['vms'] }}"
+  loop: "{{ pve_firewall_guests }}"
   loop_control:
     loop_var: pve_firewall_vm
 
@@ -54,7 +55,7 @@
   ansible.builtin.set_fact:
     pve_firewall_files: >-
       {%- set files = [] -%}
-      {%- for vm in groups['vms'] -%}
+      {%- for vm in pve_firewall_guests -%}
         {%- set name = (hostvars[vm].ansible_host | split('.') | last) ~ '.fw' -%}
         {%- set _ = files.append({'src': name, 'dest': '/etc/pve/firewall/' ~ name}) -%}
       {%- endfor -%}

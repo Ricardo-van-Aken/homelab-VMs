@@ -1,7 +1,8 @@
 # {{ ansible_managed }}
 {% set vm = hostvars[pve_firewall_vm] %}
-{% set fw = pve_firewall_vm_defaults | combine(vm.pve_vm.firewall | default({})) %}
-{% set networks = vm.pve_vm.networks | default([{}]) %}
+{% set spec = vm.pve_vm | default(vm.pve_ct) %}
+{% set fw = pve_firewall_vm_defaults | combine(spec.firewall | default({})) %}
+{% set networks = spec.networks | default([{}]) %}
 [OPTIONS]
 
 enable: 1

@@ -10,6 +10,8 @@
     - pve_template
     - pve_firewall  # before pve_vms, so a new VM starts with its rules
     - pve_vms
+    - role: pve_containers
+      when: groups['containers'] | default([]) | length > 0
 
 - name: Fixed addresses and firewalls for the Raspberry Pis
   hosts: pis
@@ -19,11 +21,15 @@
 
 # torrent and the Minecraft servers have plays of their own, after their
 # gateways.
-- name: Base configuration for every VM and Pi
-  hosts: vms:pis:!torrent:!minecraft
+- name: Base configuration for every VM, container and Pi
+  hosts: vms:containers:pis:!torrent:!minecraft
   roles:
     - ssh_keys
+    - role: vm_base  # before base: cloud-init has to be done with apt
+      when: "'vms' in group_names"
     - base
+    - role: pi_base
+      when: "'pis' in group_names"
 
 - name: Host datasets on the VMs
   hosts: vms:!torrent:!minecraft:!monitoring
@@ -36,6 +42,7 @@
 - name: Public ends of the tunnels
   hosts: relay
   roles:
+    - vm_base
     - base
     - relay
 
@@ -58,6 +65,7 @@
       ansible.builtin.setup:
   roles:
     - ssh_keys
+    - vm_base
     - base
 
 - name: Minecraft servers
@@ -72,6 +80,7 @@
       ansible.builtin.setup:
   roles:
     - ssh_keys
+    - vm_base
     - base
     - minecraft  # depends on geerlingguy.docker role
 
@@ -101,6 +110,11 @@
   roles:
     - mealie  # depends on geerlingguy.docker role
 
+- name: Test pages
+  hosts: whoami
+  roles:
+    - whoami  # depends on geerlingguy.docker role
+
 - name: DNS resolvers
   hosts: pihole
   roles:
@@ -125,7 +139,7 @@
 
 # Last, so the agent finds Docker where a service installed it.
 - name: Agents for metrics and logs
-  hosts: vms:proxmox:pis
+  hosts: vms:containers:proxmox:pis
   # Gathered below, once the machine is known to be reachable.
   gather_facts: false
   pre_tasks:
