@@ -36,8 +36,12 @@ grafana_logs_port: 3100
 # homelab_monitoring_tokens:
 #   <machine>: <32 characters or more, of letters, digits and . _ ~ + / = ->
 
-# Where every machine's agent sends its logs, and the token it sends.
-alloy_logs_url: "http://{{ homelab_monitoring }}:{{ grafana_logs_port }}/loki/api/v1/push"
+# Where every machine's agent sends its logs, the name on the certificate
+# there (with caddy_https below), and the token it sends.
+alloy_logs_url: >-
+  {{ 'https' if caddy_https | bool else 'http' }}://{{ homelab_monitoring }}:{{ grafana_logs_port }}/loki/api/v1/push
+alloy_logs_server_name: >-
+  {{ hostvars[groups['grafana'] | first].grafana_domain if caddy_https | bool else '' }}
 alloy_token: "{{ (homelab_monitoring_tokens | default({}))[inventory_hostname] | default('') }}"
 
 # HTTPS for the web UIs (role caddy).

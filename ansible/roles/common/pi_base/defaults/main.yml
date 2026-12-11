@@ -1,0 +1,29 @@
+---
+# What a Raspberry Pi without a screen, on a network cable, does not use.
+
+# false: the Pi starts without the desktop Raspberry Pi OS comes with, and
+# a running one is stopped. The desktop stays installed.
+pi_base_desktop: false
+
+# The Pi's boot settings.
+pi_base_config: /boot/firmware/config.txt
+# Megabytes of memory kept for graphics; 16 is the least.
+pi_base_gpu_memory: 16
+# false turns the radio off. The role refuses to turn off Wi-Fi the Pi is
+# reached over.
+pi_base_bluetooth: false
+pi_base_wifi: false
+
+# Services stopped and no longer started, where they are installed.
+pi_base_unused_services:
+  - bluetooth.service
+  - hciuart.service
+  - ModemManager.service  # mobile broadband modems
+  - avahi-daemon.socket  # announces the Pi as <name>.local
+  - avahi-daemon.service
+  - triggerhappy.socket  # hotkeys of an attached keyboard
+  - triggerhappy.service
+
+# The boot settings apply after a restart: a Pi whose settings changed
+# restarts, one that is set up never does.
+pi_base_reboot: true

@@ -1,0 +1,4 @@
+---
+# Test page settings.
+# The service name the dns VM resolves (see group_vars/pihole/main.yml).
+whoami_domain: "whoami.{{ homelab_domain }}"
