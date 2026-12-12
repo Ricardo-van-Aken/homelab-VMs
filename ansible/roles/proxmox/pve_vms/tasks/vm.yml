@@ -138,7 +138,7 @@
 # it down cleanly (never `qm stop`: a GPU without function-level reset would
 # not come back) and start it again below, unless the VM opted out. A VM
 # with running: false is shut down the same way and stays off.
-- name: "Shut down {{ pve_vms_name }}, for hardware changes or to keep it off"
+- name: "Shut down, for hardware changes or to keep off, {{ pve_vms_name }}"
   ansible.builtin.command: qm shutdown {{ pve_vms_spec.vmid }} --timeout {{ pve_vms_ssh_timeout }}
   when:
     - "'status: running' in pve_vms_status.stdout"

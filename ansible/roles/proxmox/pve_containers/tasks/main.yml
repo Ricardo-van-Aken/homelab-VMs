@@ -86,17 +86,35 @@
   changed_when: false
   loop: "{{ present | difference(wanted) }}"
 
-- name: Remove the containers this role made that left the inventory
-  ansible.builtin.shell:
-    cmd: >-
-      { pct status {{ item.item }} | grep -q 'status: running' && pct stop {{ item.item }}; };
-      pct destroy {{ item.item }} --purge 1 --destroy-unreferenced-disks 1
+- name: Pick the containers this role made that left the inventory
+  vars:
+    tagged: "^tags: (.*;)?{{ pve_containers_tag | regex_escape }}(;|$)"
+  ansible.builtin.set_fact:
+    pve_containers_leaving: >-
+      {%- set out = [] -%}
+      {%- for container in pve_containers_strangers.results -%}
+      {%- if container.stdout is search(tagged, multiline=true)
+             and container.stdout is not search('^template: 1', multiline=true) -%}
+      {%- set _ = out.append(container.item) -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ out }}
+
+- name: Read the power state of the containers that leave
+  ansible.builtin.command: pct status {{ item }}
+  register: pve_containers_leaving_status
+  changed_when: false
+  loop: "{{ pve_containers_leaving }}"
+
+- name: Stop the containers that leave
+  ansible.builtin.command: pct stop {{ item.item }}
   changed_when: true
-  loop: "{{ pve_containers_strangers.results }}"
+  loop: "{{ pve_containers_leaving_status.results }}"
   loop_control:
     label: "{{ item.item }}"
-  when:
-    - >-
-      item.stdout is search('^tags: (.*;)?' ~ (pve_containers_tag | regex_escape) ~ '(;|$)', multiline=true)
-    - >-
-      item.stdout is not search('^template: 1', multiline=true)
+  when: "'status: running' in item.stdout"
+
+- name: Remove the containers that leave, with their disks
+  ansible.builtin.command: pct destroy {{ item }} --purge 1 --destroy-unreferenced-disks 1
+  changed_when: true
+  loop: "{{ pve_containers_leaving }}"

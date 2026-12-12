@@ -108,18 +108,36 @@
   changed_when: false
   loop: "{{ present | difference(wanted) }}"
 
-- name: Remove the VMs this role made that left the inventory
-  ansible.builtin.shell:
-    cmd: >-
-      { qm status {{ item.item }} | grep -q 'status: running'
-      && qm shutdown {{ item.item }} --forceStop 1 --timeout 120; };
-      qm destroy {{ item.item }} --purge 1 --destroy-unreferenced-disks 1
+- name: Pick the VMs this role made that left the inventory
+  vars:
+    tagged: "^tags: (.*;)?{{ pve_vms_tag | regex_escape }}(;|$)"
+  ansible.builtin.set_fact:
+    pve_vms_leaving: >-
+      {%- set out = [] -%}
+      {%- for vm in pve_vms_strangers.results -%}
+      {%- if vm.stdout is search(tagged, multiline=true)
+             and vm.stdout is not search('^template: 1', multiline=true) -%}
+      {%- set _ = out.append(vm.item) -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ out }}
+
+- name: Read the power state of the VMs that leave
+  ansible.builtin.command: qm status {{ item }}
+  register: pve_vms_leaving_status
+  changed_when: false
+  loop: "{{ pve_vms_leaving }}"
+
+# Switched off if it does not shut down in time: it is removed next.
+- name: Shut down the VMs that leave
+  ansible.builtin.command: qm shutdown {{ item.item }} --forceStop 1 --timeout 120
   changed_when: true
-  loop: "{{ pve_vms_strangers.results }}"
+  loop: "{{ pve_vms_leaving_status.results }}"
   loop_control:
     label: "{{ item.item }}"
-  when:
-    - >-
-      item.stdout is search('^tags: (.*;)?' ~ (pve_vms_tag | regex_escape) ~ '(;|$)', multiline=true)
-    - >-
-      item.stdout is not search('^template: 1', multiline=true)
+  when: "'status: running' in item.stdout"
+
+- name: Remove the VMs that leave, with their disks
+  ansible.builtin.command: qm destroy {{ item }} --purge 1 --destroy-unreferenced-disks 1
+  changed_when: true
+  loop: "{{ pve_vms_leaving }}"

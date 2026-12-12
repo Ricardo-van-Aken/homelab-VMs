@@ -109,7 +109,7 @@
     - "'status: running' not in pve_containers_status.stdout"
   changed_when: true
 
-- name: "Shut down {{ pve_containers_name }}, to keep it off"
+- name: "Shut down and keep off {{ pve_containers_name }}"
   ansible.builtin.command: pct shutdown {{ pve_containers_spec.vmid }} --timeout 60
   when:
     - not pve_containers_spec.running | bool
@@ -118,7 +118,7 @@
 
 # Cores, memory and swap change on a running container; its features and
 # its card only when it starts.
-- name: "Restart {{ pve_containers_name }} for settings that need it"
+- name: "Restart for the changed settings of {{ pve_containers_name }}"
   ansible.builtin.command: pct reboot {{ pve_containers_spec.vmid }}
   when:
     - pve_containers_spec.running | bool
@@ -135,7 +135,7 @@
 
 # Ansible needs Python on the machines it sets up, and sudo to run a task
 # as another user.
-- name: "Give {{ pve_containers_name }} what Ansible needs"
+- name: "Install what Ansible needs in {{ pve_containers_name }}"
   ansible.builtin.command:
     argv:
       - pct
