@@ -1,0 +1,92 @@
+---
+# Grafana's own API, as the admin: it has no file to say this in. The
+# dashboards are read from their directory, and without a way to write
+# there Grafana shows them as provisioned and read-only.
+- name: Look for the dashboards' repository
+  ansible.builtin.uri:
+    url: "{{ grafana_api }}/apis/provisioning.grafana.app/v0alpha1/namespaces/default/repositories/{{ grafana_dashboards_repository }}"
+    url_username: "{{ grafana_admin_user }}"
+    url_password: "{{ grafana_admin_password }}"
+    force_basic_auth: true
+    status_code: [200, 401, 404]
+  register: grafana_repository
+  no_log: true
+
+- name: Check the admin password still logs in
+  ansible.builtin.assert:
+    that: grafana_repository.status != 401
+    fail_msg: >-
+      Grafana refuses grafana_admin_password: it was changed in Grafana after
+      the first start. Put the current password in
+      group_vars/grafana/secrets.sops.yaml.
+
+# Grafana refuses to change where the folders go once it has read them: the
+# repository is removed, with the dashboards it loaded, and made anew.
+- name: Remove a repository that puts the folders elsewhere
+  ansible.builtin.uri:
+    url: "{{ grafana_api }}/apis/provisioning.grafana.app/v0alpha1/namespaces/default/repositories/{{ grafana_dashboards_repository }}"
+    method: DELETE
+    url_username: "{{ grafana_admin_user }}"
+    url_password: "{{ grafana_admin_password }}"
+    force_basic_auth: true
+  register: grafana_repository_removed
+  changed_when: true
+  when:
+    - grafana_repository.status == 200
+    - grafana_repository.json.spec.sync.target != grafana_repository_spec.sync.target
+  no_log: true
+
+- name: Wait until it is gone
+  ansible.builtin.uri:
+    url: "{{ grafana_api }}/apis/provisioning.grafana.app/v0alpha1/namespaces/default/repositories/{{ grafana_dashboards_repository }}"
+    url_username: "{{ grafana_admin_user }}"
+    url_password: "{{ grafana_admin_password }}"
+    force_basic_auth: true
+    status_code: [200, 404]
+  register: grafana_repository_gone
+  until: grafana_repository_gone.status == 404
+  retries: 30
+  delay: 2
+  when: grafana_repository_removed is not skipped
+  no_log: true
+
+- name: Create the dashboards' repository
+  ansible.builtin.uri:
+    url: "{{ grafana_api }}/apis/provisioning.grafana.app/v0alpha1/namespaces/default/repositories"
+    method: POST
+    url_username: "{{ grafana_admin_user }}"
+    url_password: "{{ grafana_admin_password }}"
+    force_basic_auth: true
+    body_format: json
+    body:
+      apiVersion: provisioning.grafana.app/v0alpha1
+      kind: Repository
+      metadata:
+        name: "{{ grafana_dashboards_repository }}"
+      spec: "{{ grafana_repository_spec }}"
+    status_code: 201
+  changed_when: true
+  when: grafana_repository.status == 404 or grafana_repository_removed is not skipped
+  no_log: true
+
+- name: Bring the dashboards' repository in line
+  ansible.builtin.uri:
+    url: "{{ grafana_api }}/apis/provisioning.grafana.app/v0alpha1/namespaces/default/repositories/{{ grafana_dashboards_repository }}"
+    method: PUT
+    url_username: "{{ grafana_admin_user }}"
+    url_password: "{{ grafana_admin_password }}"
+    force_basic_auth: true
+    body_format: json
+    body:
+      apiVersion: provisioning.grafana.app/v0alpha1
+      kind: Repository
+      metadata:
+        name: "{{ grafana_dashboards_repository }}"
+        resourceVersion: "{{ grafana_repository.json.metadata.resourceVersion }}"
+      spec: "{{ grafana_repository_spec }}"
+  changed_when: true
+  when:
+    - grafana_repository.status == 200
+    - grafana_repository_removed is skipped
+    - grafana_repository.json.spec != grafana_repository_spec
+  no_log: true

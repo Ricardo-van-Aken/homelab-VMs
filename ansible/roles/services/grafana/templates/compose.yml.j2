@@ -70,6 +70,8 @@ services:
       TZ: {{ base_timezone }}
       GF_SERVER_ROOT_URL: {{ grafana_url }}
       GF_SECURITY_ADMIN_USER: {{ grafana_admin_user }}
+      # The one directory dashboards may be read from.
+      GF_PATHS_PERMITTED_PROVISIONING_PATHS: {{ grafana_repository_spec.local.path }}
       # Nothing is sent to Grafana Labs.
       GF_ANALYTICS_REPORTING_ENABLED: "false"
       GF_ANALYTICS_CHECK_FOR_UPDATES: "false"

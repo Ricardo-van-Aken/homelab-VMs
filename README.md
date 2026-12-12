@@ -52,7 +52,8 @@ unit (GPU) passed through
   server for Java and Bedrock players, on an isolated network of its own.
   minecraft-server1-egress is its only way in and out, through a WireGuard
   tunnel to minecraft-server1-relay, a rented server. Players connect to
-  the relay, so the home address stays hidden.
+  the relay, so the home address stays hidden. Switched off at the moment
+  ([Minecraft](docs/minecraft.md#switched-off)).
 * **minecraft-server1-standby**: the same Minecraft server, rented, for when the
   one at home is down. It loads the world from the backups both keep in
   one bucket.
@@ -406,7 +407,9 @@ it, and it sends their logs here:
 ansible-playbook playbooks/site.yml
 ```
 
-Open `https://grafana.<domain>` and sign in as `admin`. The Machines
+Open `https://grafana.<domain>` and sign in as `admin`. The dashboards are
+in the folders Machines and Minecraft, which Grafana shows as provisioned
+and read-only: they follow the files in the role. The Machines
 dashboard compares all machines: the share of its memory and CPU each has
 in use, and its network traffic. The Node dashboard shows what the memory
 and CPU of a physical machine go to: each VM, and the machine itself. The
@@ -421,6 +424,10 @@ The Minecraft dashboard shows what the game itself uses and tracks: Java's
 memory and CPU, players, entities, loaded chunks and the time per tick. The
 Minecraft players dashboard ranks the players by their statistics: deaths,
 blocks mined, mobs killed, food eaten and time played.
+
+`grafana_service_accounts` makes accounts for programs that read Grafana
+through its API. Make a token for one in Grafana, under Administration,
+Users and access, Service accounts.
 
 </details>
 
@@ -675,8 +682,8 @@ In the order the playbook runs them. They live in three directories under
 | pve_network     | Proxmox host: bridges for the isolated networks              |
 | pve_template    | Proxmox host: Ubuntu cloud-init template VMs are cloned from |
 | pve_firewall    | Proxmox host: its own firewall, and one rule file per VM     |
-| pve_vms         | Proxmox host: clones and reconciles the VMs in the inventory |
-| pve_containers  | Proxmox host: makes and reconciles the containers in the inventory, all unprivileged |
+| pve_vms         | Proxmox host: clones and reconciles the VMs in the inventory, and destroys the ones it made that left it |
+| pve_containers  | Proxmox host: the same for the containers in the inventory, all unprivileged |
 | pve_webui       | Proxmox host: its web UI on port 443, with a Let's Encrypt certificate |
 | static_address  | Raspberry Pi: fixed address on its NetworkManager connection |
 | host_firewall   | Raspberry Pi: nftables firewall that drops what is not listed |

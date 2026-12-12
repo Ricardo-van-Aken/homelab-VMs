@@ -1,7 +1,8 @@
 ---
 # Creates and reconciles the containers defined in the inventory. A
 # container is made once; afterwards only the settings in its pve_ct dict
-# are kept in line. Containers are never deleted.
+# are kept in line. A container this role made is destroyed once it is no
+# longer in the inventory.
 - name: Require a gateway and SSH keys
   ansible.builtin.assert:
     that:
@@ -40,6 +41,7 @@
     owner: root
     group: root
     mode: "0644"
+  when: groups['containers'] | length > 0
 
 # `pct create` reads the keys from a file.
 - name: Write the keys for new containers
@@ -62,3 +64,39 @@
          | combine({'vmid': hostvars[pve_containers_name].ansible_host | split('.') | last})
          | combine(hostvars[pve_containers_name].pve_ct) }}
   when: pve_containers_spec.node | default(groups['proxmox'] | first) == inventory_hostname
+
+# Removal: only a container on this node that carries this role's tag, is
+# no template, and has no host in the inventory.
+- name: List the containers on this node
+  ansible.builtin.command: pct list
+  register: pve_containers_list
+  changed_when: false
+  when: pve_containers_remove | bool
+
+- name: Read the containers that are not in the inventory
+  vars:
+    present: >-
+      {{ (pve_containers_list.stdout_lines | default([]))[1:] | map('trim') | map('split')
+         | map('first') | list }}
+    wanted: >-
+      {{ groups['containers'] | map('extract', hostvars, 'ansible_host') | map('split', '.')
+         | map('last') | list }}
+  ansible.builtin.command: pct config {{ item }}
+  register: pve_containers_strangers
+  changed_when: false
+  loop: "{{ present | difference(wanted) }}"
+
+- name: Remove the containers this role made that left the inventory
+  ansible.builtin.shell:
+    cmd: >-
+      { pct status {{ item.item }} | grep -q 'status: running' && pct stop {{ item.item }}; };
+      pct destroy {{ item.item }} --purge 1 --destroy-unreferenced-disks 1
+  changed_when: true
+  loop: "{{ pve_containers_strangers.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when:
+    - >-
+      item.stdout is search('^tags: (.*;)?' ~ (pve_containers_tag | regex_escape) ~ '(;|$)', multiline=true)
+    - >-
+      item.stdout is not search('^template: 1', multiline=true)

@@ -11,6 +11,12 @@ pve_vms_gateway: ""  # required, e.g. 10.0.1.1
 # Resolvers for the VMs. Empty: whatever the Proxmox host uses at the time.
 pve_vms_nameservers: []
 
+# The tag of every VM this role made. A VM with it that is no longer in the
+# inventory is destroyed with its disks; one without it is never touched.
+pve_vms_tag: ansible-managed
+# false: VMs that left the inventory are kept.
+pve_vms_remove: true
+
 # Each VM is a host in the `vms` group with an ansible_host and a `pve_vm`
 # dict. Its VMID is the last octet of ansible_host (10.0.1.160 -> 160).
 #   pve_vm:
@@ -50,6 +56,8 @@ pve_vms_nameservers: []
 #       - storage: tank-vms  # never resized or removed by this role
 #         size: 100        # GiB
 #     wait_for_ssh: false  # for a VM the Proxmox host cannot reach
+#     running: false       # kept, but switched off: shut down by this role
+#                          # and left out of every play (site.yml)
 #     onboot: false        # stays off when the Proxmox host starts
 #     start_order: 1       # started in this order when the host starts,
 #                          # before the VMs without one
@@ -66,6 +74,7 @@ pve_vms_defaults:
   shares: []
   restart_on_change: true
   wait_for_ssh: true
+  running: true
   onboot: true
   untrusted: false
   disks: []

@@ -359,6 +359,29 @@ The standby costs money while it exists, and one that is made anew always
 starts from the newest backup. So set `standby_server = false` and apply
 once you are back home.
 
+## Switched off
+
+The server is off for now. minecraft-server1 is kept with its world, shut
+down (`running: false` in its host_vars). Its egress VM, the rented servers
+and the backup bucket are gone, so there are no backups.
+
+To run it again:
+
+1. Uncomment minecraft-server1-egress in `inventory/hosts.yml`, in `vms`
+   and in `egress`, and remove `running: false` from
+   `host_vars/minecraft-server1/main.yml`.
+2. Give `backup_bucket` a new name in
+   `terraform/stacks/minecraft/terraform.tfvars`, apply the stack
+   ([cloud resources](cloud-resources.md)), and put the `backup_repository`
+   it prints in `minecraft_backup_repository`.
+3. Set up [the tunnel](#the-tunnel) again: the relay, or a new setup key
+   for NetBird.
+4. Run the playbook, from `ansible/`:
+
+   ```sh
+   ansible-playbook playbooks/site.yml
+   ```
+
 ## On another rented machine
 
 The role also runs on any Ubuntu machine with 10 GB of memory or more,

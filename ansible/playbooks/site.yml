@@ -1,4 +1,17 @@
 ---
+# A VM or container with running: false is shut down by its Proxmox host
+# and joins the group `stopped`, which every play below leaves out.
+- name: Machines that are kept off
+  hosts: vms:containers
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Leave a machine that is kept off out of every play
+      ansible.builtin.group_by:
+        key: stopped
+      changed_when: false
+      when: not (pve_vm | default(pve_ct)).running | default(true) | bool
+
 - name: Proxmox hosts
   hosts: proxmox
   roles:
@@ -10,8 +23,7 @@
     - pve_template
     - pve_firewall  # before pve_vms, so a new VM starts with its rules
     - pve_vms
-    - role: pve_containers
-      when: groups['containers'] | default([]) | length > 0
+    - pve_containers
 
 - name: Fixed addresses and firewalls for the Raspberry Pis
   hosts: pis
@@ -22,7 +34,7 @@
 # torrent and the Minecraft servers have plays of their own, after their
 # gateways.
 - name: Base configuration for every VM, container and Pi
-  hosts: vms:containers:pis:!torrent:!minecraft
+  hosts: vms:containers:pis:!torrent:!minecraft:!stopped
   roles:
     - ssh_keys
     - role: vm_base  # before base: cloud-init has to be done with apt
@@ -32,7 +44,7 @@
       when: "'pis' in group_names"
 
 - name: Host datasets on the VMs
-  hosts: vms:!torrent:!minecraft:!monitoring
+  hosts: vms:!torrent:!minecraft:!monitoring:!stopped
   roles:
     - shares
 
@@ -47,14 +59,14 @@
     - relay
 
 - name: Isolated network gateways
-  hosts: egress
+  hosts: egress:!stopped
   roles:
     - egress
 
 # After the gateways: everything here is downloaded through the tunnel of
 # the machine's egress VM (isolated_egress in its host_vars).
 - name: Base configuration for torrent
-  hosts: torrent
+  hosts: torrent:!stopped
   # Gathered below, once the machine is known to be reachable.
   gather_facts: false
   pre_tasks:
@@ -69,7 +81,7 @@
     - base
 
 - name: Minecraft servers
-  hosts: minecraft
+  hosts: minecraft:!stopped
   # Gathered below, once the machine is known to be reachable.
   gather_facts: false
   pre_tasks:
@@ -85,43 +97,43 @@
     - minecraft  # depends on geerlingguy.docker role
 
 - name: Jellyfin media servers
-  hosts: jellyfin
+  hosts: jellyfin:!stopped
   roles:
     - jellyfin  # depends on geerlingguy.docker role and gpu
 
 - name: Game streaming hosts
-  hosts: gaming
+  hosts: gaming:!stopped
   roles:
     - sunshine  # depends on gpu and desktop, which makes the user steam needs
     - steam
 
 - name: Git forges
-  hosts: forgejo
+  hosts: forgejo:!stopped
   roles:
     - forgejo  # depends on geerlingguy.docker role
 
 - name: File shares
-  hosts: samba
+  hosts: samba:!stopped
   roles:
     - samba
 
 - name: Recipe managers
-  hosts: mealie
+  hosts: mealie:!stopped
   roles:
     - mealie  # depends on geerlingguy.docker role
 
 - name: Test pages
-  hosts: whoami
+  hosts: whoami:!stopped
   roles:
     - whoami  # depends on geerlingguy.docker role
 
 - name: DNS resolvers
-  hosts: pihole
+  hosts: pihole:!stopped
   roles:
     - pihole  # depends on geerlingguy.docker role
 
 - name: VPN endpoints
-  hosts: wireguard
+  hosts: wireguard:!stopped
   roles:
     - wireguard
 
@@ -133,13 +145,13 @@
       when: caddy_https | bool
 
 - name: Metrics and logs
-  hosts: grafana
+  hosts: grafana:!stopped
   roles:
     - grafana  # depends on geerlingguy.docker role
 
 # Last, so the agent finds Docker where a service installed it.
 - name: Agents for metrics and logs
-  hosts: vms:containers:proxmox:pis
+  hosts: vms:containers:proxmox:pis:!stopped
   # Gathered below, once the machine is known to be reachable.
   gather_facts: false
   pre_tasks:

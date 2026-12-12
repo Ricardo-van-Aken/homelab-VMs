@@ -57,6 +57,8 @@ caddy_challenge: direct
 # Backups to the bucket terraform/stacks/minecraft makes (its output
 # backup_repository). Every server here backs up to it, and one without a
 # world loads the newest backup from it.
+# TODO: this bucket is gone while the server is off; put the new one here
+# before running the server again.
 minecraft_backup_repository: s3:https://fsn1.your-objectstorage.com/minecraft-backups-24de02e1
 minecraft_backup_region: fsn1
 minecraft_backup_interval: 15m

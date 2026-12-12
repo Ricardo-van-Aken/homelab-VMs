@@ -35,6 +35,8 @@ pve_containers_ssh_timeout: 120
 #     docker: true         # lets Docker run in it (nesting and keyctl)
 #     nameservers:         # instead of pve_containers_nameservers
 #       - 1.1.1.1
+#     running: false       # kept, but switched off: shut down by this role
+#                          # and left out of every play (site.yml)
 #     onboot: false        # stays off when the Proxmox host starts
 #     start_order: 1       # started in this order when the host starts
 #     firewall: {}         # as for a VM (role pve_firewall)
@@ -45,4 +47,12 @@ pve_containers_defaults:
   swap: 0
   disk: 8
   docker: false
+  running: true
   onboot: true
+
+# The tag of every container this role made. A container with it that is
+# no longer in the inventory is destroyed with its disk; one without it is
+# never touched.
+pve_containers_tag: ansible-managed
+# false: containers that left the inventory are kept.
+pve_containers_remove: true
