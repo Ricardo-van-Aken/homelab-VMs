@@ -31,6 +31,26 @@ services:
     security_opt:
       - no-new-privileges:true
 
+{% if grafana_proxmox %}
+  pve-exporter:
+    image: {{ grafana_pve_exporter_image }}
+    container_name: pve-exporter
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m  # per file
+        max-file: "3"
+    user: "{{ grafana_uid }}:{{ grafana_uid }}"
+    # No port: only Prometheus, in this stack, talks to it.
+    volumes:
+      - ./pve.yml:/etc/prometheus/pve.yml:ro
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+{% endif %}
   loki:
     image: {{ grafana_loki_image }}
     container_name: loki

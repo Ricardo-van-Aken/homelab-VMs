@@ -128,3 +128,19 @@
       ansible.builtin.file:
         path: "{{ pve_template_customized_image_path }}"
         state: absent
+
+# The mark of what Ansible made, beside any tags the template already has.
+- name: Read the template's tags
+  ansible.builtin.command: qm config {{ pve_template_vmid }}
+  register: pve_template_made
+  changed_when: false
+
+- name: Tag the template
+  vars:
+    existing: >-
+      {{ pve_template_made.stdout_lines | select('match', '^tags: ')
+         | map('regex_replace', '^tags: ', '') | join('') | split(';') | select | list }}
+  ansible.builtin.command: >-
+    qm set {{ pve_template_vmid }} --tags {{ (existing + [pve_template_tag]) | join(';') | quote }}
+  when: pve_template_tag not in existing
+  changed_when: true

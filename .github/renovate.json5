@@ -1,5 +1,5 @@
 // Version updates for the pinned dependencies, once a week. Only the
-// managers listed here run; everything else is bumped by hand (AGENTS.md).
+// managers listed here run; everything else is bumped by hand (rules/dependency-pinning.md).
 {
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
   enabledManagers: ["github-actions", "pip_requirements", "dockerfile", "custom.regex"],
@@ -21,12 +21,12 @@
     // is rebuilt once.
     {
       matchManagers: ["pip_requirements"],
-      matchFileNames: ["ansible/docker/runtime/**"],
+      matchFileNames: ["docker/ansible/runtime/**"],
       groupName: "python (runtime image)",
     },
     {
       matchManagers: ["pip_requirements"],
-      matchFileNames: ["ansible/docker/analysis/**"],
+      matchFileNames: ["docker/ansible/analysis/**"],
       groupName: "python (analysis image)",
     },
     // Base images get a new digest for the same tag, or a newer patch. The

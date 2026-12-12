@@ -1,0 +1,51 @@
+---
+- name: Set up the VPN tunnel
+  when: egress_vpn_on
+  block:
+    - name: Write the private key the other side made
+      ansible.builtin.copy:
+        content: "{{ egress_vpn_private_key }}\n"
+        dest: "{{ egress_vpn_key_file }}"
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+      notify: Restart VPN tunnel
+      when: egress_vpn_private_key | length > 0
+
+    - name: Write the tunnel config
+      ansible.builtin.template:
+        src: vpn.conf.j2
+        dest: "/etc/wireguard/{{ egress_vpn_interface }}.conf"
+        owner: root
+        group: root
+        mode: "0600"
+      notify: Restart VPN tunnel
+
+    - name: Start the tunnel
+      ansible.builtin.systemd_service:
+        name: "wg-quick@{{ egress_vpn_interface }}"
+        enabled: true
+        state: started
+
+    - name: Apply a changed tunnel before checking it
+      ansible.builtin.meta: flush_handlers
+
+    # The keepalive makes this side start a handshake right away.
+    - name: Wait for the other side to answer
+      ansible.builtin.command: wg show {{ egress_vpn_interface }} latest-handshakes
+      register: egress_vpn_handshake
+      changed_when: false
+      failed_when: false
+      until: egress_vpn_handshake.stdout is search('\s[1-9][0-9]*$')
+      retries: 6
+      delay: 5
+
+    - name: Check the tunnel is up
+      ansible.builtin.assert:
+        that: egress_vpn_handshake.stdout is search('\s[1-9][0-9]*$')
+        fail_msg: >-
+          The other side of the tunnel does not answer. Check
+          egress_vpn_endpoint and egress_vpn_peer_public_key, and that the
+          other side has this machine's public key and tunnel address. With
+          egress_relay, run the playbook for that relay first.

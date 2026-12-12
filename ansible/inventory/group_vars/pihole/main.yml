@@ -4,19 +4,14 @@
 # Names follow the inventory: each machine as its inventory name under the
 # domain (forgejo-git.example.org), each service as its group name
 # (forgejo.example.org), or as <machine>.<service> when it runs on
-# several machines, so every name points at one address.
+# several machines, so every name points at one address. A service on an
+# isolated machine points at its egress VM, where the LAN reaches it.
+# The groups listed here are not services (filter_plugins/inventory.py).
 pihole_records: >-
-  {%- set records = [] -%}
-  {%- for host in groups['proxmox'] + groups['vms'] + (groups['containers'] | default([]))
-                  + (groups['pis'] | default([])) -%}
-    {%- set names = [host] -%}
-    {%- for service in hostvars[host].group_names | difference(['vms', 'containers', 'pis']) -%}
-      {%- set _ = names.append(service if groups[service] | length == 1 else host ~ '.' ~ service) -%}
-    {%- endfor -%}
-    {%- set _ = records.append(hostvars[host].ansible_host ~ ' '
-                               ~ (names | unique | map('regex_replace', '$', '.' ~ homelab_domain) | join(' '))) -%}
-  {%- endfor -%}
-  {{ records }}
+  {{ hostvars | dns_records(
+       groups,
+       homelab_domain,
+       ['vms', 'containers', 'pis', 'stopped', 'isolated', 'tunnel_down']) }}
 
 # Admin UI, through Caddy; one name per instance.
 pihole_domain: "{{ inventory_hostname }}.pihole.{{ homelab_domain }}"

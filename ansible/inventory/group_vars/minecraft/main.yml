@@ -23,7 +23,7 @@ minecraft_extra_env:
 minecraft_world: DDGCraft-LAN-Party-20-12-2026
 minecraft_seed: "-8028949898700072581"
 # A new world's border: 2500 blocks from 0,0 in every direction. Changed on
-# the running server afterwards (docs/minecraft.md).
+# the running server afterwards (docs/services/minecraft.md).
 minecraft_world_radius: 2500
 # Further out where the fortresses and the End cities are.
 minecraft_dimension_radius:
@@ -34,7 +34,7 @@ minecraft_gamerules:
   players_sleeping_percentage: 66  # of the players asleep skips the night
 
 # Java players who may join and who may run commands from the first start.
-# Everyone else is added on the running server (docs/minecraft.md).
+# Everyone else is added on the running server (docs/services/minecraft.md).
 minecraft_whitelist: []
 minecraft_ops: []
 

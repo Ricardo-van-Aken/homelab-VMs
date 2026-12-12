@@ -187,7 +187,9 @@
           canOrganize: true
         status_code: 201
       register: mealie_shared_created
-      when: mealie_users.json['items'] | selectattr('username', 'equalto', mealie_shared_user) | list | length == 0
+      when: >-
+        mealie_users.json['items']
+        | selectattr('username', 'equalto', mealie_shared_user) | list | length == 0
       changed_when: true
       no_log: true
 
@@ -195,7 +197,8 @@
       vars:
         current: >-
           {{ mealie_shared_created.json if mealie_shared_created is not skipped
-             else mealie_users.json['items'] | selectattr('username', 'equalto', mealie_shared_user) | first }}
+             else mealie_users.json['items']
+                  | selectattr('username', 'equalto', mealie_shared_user) | first }}
         wanted:
           fullName: "{{ mealie_shared_name }}"
           email: "{{ mealie_shared_email | lower }}"

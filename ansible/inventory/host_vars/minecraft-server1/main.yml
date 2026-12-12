@@ -1,7 +1,7 @@
 ---
 # Facts about this machine. Service settings live in group_vars/<service>.yml.
 # Only on its own isolated network; reached through minecraft-server1-egress.
-ansible_host: 10.250.226.170
+ansible_host: 10.250.171.170
 ansible_ssh_common_args: >-
   -o StrictHostKeyChecking=accept-new
   -o ProxyJump=ubuntu@{{ hostvars['minecraft-server1-egress'].ansible_host }}
@@ -11,9 +11,9 @@ isolated_egress: minecraft-server1-egress
 # The VM as the Proxmox host builds it.
 # Its VMID is the 8 bits of its IP on the isolated network (= 170).
 pve_vm:
-  # Kept with its world, but switched off (docs/minecraft.md).
-  # TODO: remove this line to run the server again, with its egress VM back
-  # in hosts.yml.
+  # Kept with its world, but switched off (docs/services/minecraft.md).
+  # TODO: remove this line to run the server again, and the same line of
+  # minecraft-server1-egress.
   running: false
   cores: 4
   memory: 9216  # 2 GB above minecraft_memory_limit
@@ -25,10 +25,10 @@ pve_vm:
     - storage: tank-vms
       size: 50
   networks:
-    - bridge: vmbr226
-      address: 10.250.226.170
+    - bridge: vmbr171
+      address: 10.250.171.170
       prefix: 24
-      gateway: 10.250.226.1
+      gateway: 10.250.171.1
   # Resolved through minecraft-server1-egress's VPN tunnel, never the LAN's
   # Pi-holes.
   nameservers:
@@ -41,7 +41,7 @@ pve_vm:
     in:
       - proto: tcp
         port: 22  # SSH, for you and Ansible, through minecraft-server1-egress
-        from: 10.250.226.1
+        from: 10.250.171.1
       - proto: tcp
         port: 25565  # Minecraft Java players, through the tunnel
         from: any

@@ -1,0 +1,61 @@
+---
+- name: Check the Proxmox hosts
+  ansible.builtin.assert:
+    that:
+      - item.name is match('^[A-Za-z0-9-]+$')
+      - item.address | default('') | length > 0
+      - item.token_host is defined or item.token | default('') | length > 0
+    fail_msg: >-
+      every entry in grafana_proxmox needs a name of letters, digits and
+      hyphens, an address, and a token or a token_host.
+    quiet: true
+  loop: "{{ grafana_proxmox }}"
+  loop_control:
+    label: "{{ item.name | default('entry') }}"
+
+# A host in this inventory made its own token (role pve_metrics) and keeps
+# the value; it is read there.
+- name: Read the API token on each Proxmox host
+  ansible.builtin.slurp:
+    src: "{{ hostvars[item.token_host].pve_metrics_token_file | default('/root/pve-metrics-token') }}"
+  delegate_to: "{{ item.token_host }}"
+  loop: "{{ grafana_proxmox | selectattr('token_host', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: grafana_proxmox_read
+  failed_when: false
+  no_log: true
+
+- name: Check each Proxmox host has a token
+  ansible.builtin.assert:
+    that: item.content is defined
+    fail_msg: >-
+      {{ item.item.name }} has no API token yet: run the playbook for
+      {{ item.item.token_host }} first.
+    quiet: true
+  loop: "{{ grafana_proxmox_read.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+
+# It holds the tokens: readable by root and the containers' user only.
+- name: Write the exporter's settings
+  vars:
+    read: >-
+      {{ dict(grafana_proxmox_read.results | map(attribute='item.name')
+              | zip(grafana_proxmox_read.results | map(attribute='content')
+                    | map('b64decode') | map('trim'))) }}
+  ansible.builtin.template:
+    src: pve.yml.j2
+    dest: "{{ grafana_dir }}/pve.yml"
+    owner: root
+    group: "{{ grafana_user }}"
+    mode: "0640"
+  notify: Restart the Grafana stack
+  no_log: true
+  when: grafana_proxmox | length > 0
+
+- name: Remove the exporter's settings when no Proxmox host is read
+  ansible.builtin.file:
+    path: "{{ grafana_dir }}/pve.yml"
+    state: absent
+  when: grafana_proxmox | length == 0

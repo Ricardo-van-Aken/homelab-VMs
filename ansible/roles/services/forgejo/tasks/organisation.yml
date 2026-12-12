@@ -1,0 +1,65 @@
+---
+# Forgejo's API, as the admin: the command line has nothing for organisations.
+- name: "Look for the organisation {{ forgejo_organisation.name }}"
+  ansible.builtin.uri:
+    url: "{{ forgejo_api }}/orgs/{{ forgejo_organisation.name }}"
+    url_username: "{{ forgejo_admin_user }}"
+    url_password: "{{ forgejo_admin_password }}"
+    force_basic_auth: true
+    status_code: [200, 404]
+  register: forgejo_organisation_found
+  no_log: true
+
+- name: "Create the organisation {{ forgejo_organisation.name }}"
+  ansible.builtin.uri:
+    url: "{{ forgejo_api }}/orgs"
+    method: POST
+    url_username: "{{ forgejo_admin_user }}"
+    url_password: "{{ forgejo_admin_password }}"
+    force_basic_auth: true
+    body_format: json
+    body:
+      username: "{{ forgejo_organisation.name }}"
+      full_name: "{{ forgejo_organisation.full_name | default('') }}"
+      visibility: "{{ forgejo_organisation.visibility | default('private') }}"
+    status_code: 201
+  changed_when: true
+  when: forgejo_organisation_found.status == 404
+  no_log: true
+
+# Forgejo makes the team Owners with every organisation.
+- name: "Read the teams of {{ forgejo_organisation.name }}"
+  ansible.builtin.uri:
+    url: "{{ forgejo_api }}/orgs/{{ forgejo_organisation.name }}/teams"
+    url_username: "{{ forgejo_admin_user }}"
+    url_password: "{{ forgejo_admin_password }}"
+    force_basic_auth: true
+  register: forgejo_organisation_teams
+  no_log: true
+
+- name: "Read the owners of {{ forgejo_organisation.name }}"
+  vars:
+    team: "{{ forgejo_organisation_teams.json | selectattr('name', 'equalto', 'Owners') | first }}"
+  ansible.builtin.uri:
+    url: "{{ forgejo_api }}/teams/{{ team.id }}/members"
+    url_username: "{{ forgejo_admin_user }}"
+    url_password: "{{ forgejo_admin_password }}"
+    force_basic_auth: true
+  register: forgejo_organisation_owners
+  no_log: true
+
+- name: "Add the missing owners of {{ forgejo_organisation.name }}"
+  vars:
+    team: "{{ forgejo_organisation_teams.json | selectattr('name', 'equalto', 'Owners') | first }}"
+  ansible.builtin.uri:
+    url: "{{ forgejo_api }}/teams/{{ team.id }}/members/{{ item }}"
+    method: PUT
+    url_username: "{{ forgejo_admin_user }}"
+    url_password: "{{ forgejo_admin_password }}"
+    force_basic_auth: true
+    status_code: 204
+  changed_when: true
+  loop: >-
+    {{ forgejo_organisation.owners | default([])
+       | difference(forgejo_organisation_owners.json | map(attribute='login') | list) }}
+  no_log: true

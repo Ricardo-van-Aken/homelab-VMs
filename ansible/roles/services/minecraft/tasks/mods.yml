@@ -1,0 +1,86 @@
+---
+- name: Download the mods
+  ansible.builtin.get_url:
+    url: "{{ item.url }}"
+    dest: "{{ minecraft_data_dir }}/mods/{{ item.url | basename | urldecode }}"
+    checksum: "{{ item.checksum }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ minecraft_mods }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: minecraft_mods_downloaded
+
+- name: List the mods on disk
+  ansible.builtin.find:
+    paths: "{{ minecraft_data_dir }}/mods"
+  register: minecraft_mods_found
+
+- name: Remove mods that are no longer listed
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: >-
+    {{ minecraft_mods_found.files | map(attribute='path') | map('basename')
+       | difference(minecraft_mods | map(attribute='url') | map('basename') | map('urldecode'))
+       | map('regex_replace', '^', minecraft_data_dir ~ '/mods/') | list }}
+  register: minecraft_mods_removed
+
+- name: Copy the datapacks
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "{{ minecraft_data_dir }}/datapacks/{{ item | basename }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ minecraft_datapacks }}"
+  loop_control:
+    label: "{{ item | basename }}"
+  register: minecraft_datapacks_copied
+
+- name: List the datapacks on disk
+  ansible.builtin.find:
+    paths: "{{ minecraft_data_dir }}/datapacks"
+  register: minecraft_datapacks_found
+
+- name: Remove datapacks that are no longer listed
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: >-
+    {{ minecraft_datapacks_found.files | map(attribute='path') | map('basename')
+       | difference(minecraft_datapacks | map('basename'))
+       | map('regex_replace', '^', minecraft_data_dir ~ '/datapacks/') | list }}
+  register: minecraft_datapacks_removed
+
+- name: Create directories for the mods' settings files
+  ansible.builtin.file:
+    path: "{{ minecraft_data_dir }}/data/config/{{ item.dest | dirname }}"
+    state: directory
+    owner: "{{ minecraft_user }}"
+    group: "{{ minecraft_user }}"
+    mode: "0755"
+  loop: "{{ minecraft_config_files }}"
+  loop_control:
+    label: "{{ item.dest }}"
+  when: item.dest | dirname | length > 0
+
+- name: Look for the world
+  ansible.builtin.stat:
+    path: "{{ minecraft_data_dir }}/data/{{ minecraft_world }}/level.dat"
+  register: minecraft_world_file
+
+# A new world is created with the files as they are here. Once it exists,
+# a file on the server is never overwritten.
+- name: Copy the mods' settings files
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ minecraft_data_dir }}/data/config/{{ item.dest }}"
+    owner: "{{ minecraft_user }}"
+    group: "{{ minecraft_user }}"
+    mode: "0644"
+    force: "{{ not minecraft_world_file.stat.exists }}"
+  loop: "{{ minecraft_config_files }}"
+  loop_control:
+    label: "{{ item.dest }}"

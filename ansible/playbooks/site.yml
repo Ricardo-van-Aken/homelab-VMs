@@ -1,16 +1,14 @@
 ---
-# A VM or container with running: false is shut down by its Proxmox host
-# and joins the group `stopped`, which every play below leaves out.
-- name: Machines that are kept off
+# Every play leaves out the group `stopped`: machines with running: false,
+# which their Proxmox host shuts down.
+- name: Groups for this run
   hosts: vms:containers
+  # No machine is reached, so a stopped machine's SSH settings are not read;
+  # they may name an egress VM that is out of the inventory.
   connection: local
   gather_facts: false
-  tasks:
-    - name: Leave a machine that is kept off out of every play
-      ansible.builtin.group_by:
-        key: stopped
-      changed_when: false
-      when: not (pve_vm | default(pve_ct)).running | default(true) | bool
+  roles:
+    - run_groups
 
 - name: Proxmox hosts
   hosts: proxmox
@@ -24,6 +22,20 @@
     - pve_firewall  # before pve_vms, so a new VM starts with its rules
     - pve_vms
     - pve_containers
+    - pve_metrics
+
+# Removing a machine removes its rule file with it. One that was made in
+# its place, under the same number, gets the file again here. And a bridge
+# can go once the machines on it are gone.
+- name: Rule files and bridges, after the machines
+  hosts: proxmox
+  roles:
+    - pve_firewall
+  tasks:
+    - name: Remove the bridges that are no longer listed
+      ansible.builtin.include_role:
+        name: pve_network
+        tasks_from: remove
 
 - name: Fixed addresses and firewalls for the Raspberry Pis
   hosts: pis
@@ -31,10 +43,8 @@
     - static_address
     - host_firewall
 
-# torrent and the Minecraft servers have plays of their own, after their
-# gateways.
-- name: Base configuration for every VM, container and Pi
-  hosts: vms:containers:pis:!torrent:!minecraft:!stopped
+- name: Base configuration for every VM, container and Pi on the LAN
+  hosts: vms:containers:pis:!isolated:!stopped
   roles:
     - ssh_keys
     - role: vm_base  # before base: cloud-init has to be done with apt
@@ -44,7 +54,7 @@
       when: "'pis' in group_names"
 
 - name: Host datasets on the VMs
-  hosts: vms:!torrent:!minecraft:!monitoring:!stopped
+  hosts: vms:!isolated:!monitoring:!stopped
   roles:
     - shares
 
@@ -63,38 +73,40 @@
   roles:
     - egress
 
-# After the gateways: everything here is downloaded through the tunnel of
-# the machine's egress VM (isolated_egress in its host_vars).
-- name: Base configuration for torrent
-  hosts: torrent:!stopped
-  # Gathered below, once the machine is known to be reachable.
+# After the gateways. Every later play leaves out the group `tunnel_down`.
+- name: Isolated machines without a way out
+  hosts: isolated:!stopped
   gather_facts: false
-  pre_tasks:
-    - name: Leave out a machine whose tunnel is not up
-      ansible.builtin.import_tasks: tasks/isolated.yml
+  tasks:
+    - name: Check the tunnel of the machine's egress VM
+      ansible.builtin.import_role:
+        name: run_groups
+        tasks_from: tunnel
 
-    - name: Gather facts
-      ansible.builtin.setup:
+- name: Base configuration for the isolated machines
+  hosts: isolated:!stopped:!tunnel_down
+  roles:
+    - ssh_keys
+    - vm_base
+    - base
+
+# Rented servers in the group minecraft are in no group above.
+- name: Base configuration for the rented Minecraft servers
+  hosts: minecraft:!vms
   roles:
     - ssh_keys
     - vm_base
     - base
 
 - name: Minecraft servers
-  hosts: minecraft:!stopped
-  # Gathered below, once the machine is known to be reachable.
-  gather_facts: false
-  pre_tasks:
-    - name: Leave out a machine whose tunnel is not up
-      ansible.builtin.import_tasks: tasks/isolated.yml
-
-    - name: Gather facts
-      ansible.builtin.setup:
+  hosts: minecraft:!stopped:!tunnel_down
   roles:
-    - ssh_keys
-    - vm_base
-    - base
     - minecraft  # depends on geerlingguy.docker role
+
+- name: Public mirrors of the git forge
+  hosts: mirror:!stopped:!tunnel_down
+  roles:
+    - forgejo  # depends on geerlingguy.docker role
 
 - name: Jellyfin media servers
   hosts: jellyfin:!stopped
@@ -151,14 +163,6 @@
 
 # Last, so the agent finds Docker where a service installed it.
 - name: Agents for metrics and logs
-  hosts: vms:containers:proxmox:pis:!stopped
-  # Gathered below, once the machine is known to be reachable.
-  gather_facts: false
-  pre_tasks:
-    - name: Leave out a machine whose tunnel is not up
-      ansible.builtin.import_tasks: tasks/isolated.yml
-
-    - name: Gather facts
-      ansible.builtin.setup:
+  hosts: vms:containers:proxmox:pis:!stopped:!tunnel_down
   roles:
     - alloy

@@ -1,0 +1,21 @@
+---
+# For a machine in the group `isolated`. Ansible reaches it, and it reaches
+# the internet, through its egress VM (isolated_egress).
+- name: Read when the tunnel of the egress VM last answered
+  ansible.builtin.command: >-
+    wg show {{ hostvars[isolated_egress].egress_vpn_interface | default('vpn') }}
+    latest-handshakes
+  delegate_to: "{{ isolated_egress }}"
+  register: run_groups_tunnel
+  changed_when: false
+  failed_when: false
+
+# A tunnel that never answered prints 0 as the time. With
+# egress_outbound_lan the machine has a way out without the tunnel.
+- name: Add a machine without a way out to the group tunnel_down
+  ansible.builtin.group_by:
+    key: tunnel_down
+  changed_when: false
+  when:
+    - run_groups_tunnel.stdout | default('') is not search('\s[1-9][0-9]*$')
+    - not hostvars[isolated_egress].egress_outbound_lan | default(false) | bool

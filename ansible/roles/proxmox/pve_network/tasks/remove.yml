@@ -1,0 +1,20 @@
+---
+# Run after the VMs: one that left the inventory is gone by now, and with
+# it the last card on its bridge. Only a file this role wrote is removed;
+# the ones from before it wrote its own mark carry Ansible's.
+- name: List the bridges this role wrote
+  ansible.builtin.find:
+    paths: "{{ pve_network_dir }}"
+    file_type: file
+    contains: "^# (ansible-managed|Ansible managed)"
+  register: pve_network_written
+
+- name: Remove the bridges that are no longer listed
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: >-
+    {{ pve_network_written.files | map(attribute='path')
+       | reject('in', pve_network_isolated_bridges
+                      | map('regex_replace', '^', pve_network_dir ~ '/')) }}
+  notify: Bring up the bridges

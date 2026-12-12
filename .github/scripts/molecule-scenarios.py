@@ -27,10 +27,10 @@ SHARED = (
     ".github/workflows/build-image.yml",
     ".github/workflows/molecule.yml",
     "ansible/ansible.cfg",
-    "ansible/docker/molecule-target/",
-    "ansible/docker/runtime/",
     "ansible/molecule/prepare.yml",
     "ansible/requirements.yml",
+    "docker/ansible/molecule-target/",
+    "docker/ansible/runtime/",
 )
 
 ITEM = re.compile(r"^(\s*)-\s+(?:role:\s*)?([A-Za-z0-9_.]+)\s*(?:#.*)?$")

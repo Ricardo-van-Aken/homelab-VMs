@@ -1,7 +1,7 @@
 ---
 # Facts about this machine. Service settings live in group_vars/<service>.yml.
 # Only on its own isolated network; reached through torrent-egress.
-ansible_host: 10.250.225.150
+ansible_host: 10.250.151.150
 ansible_ssh_common_args: >-
   -o StrictHostKeyChecking=accept-new
   -o ProxyJump=ubuntu@{{ hostvars['torrent-egress'].ansible_host }}
@@ -19,10 +19,10 @@ pve_vm:
     - storage: tank-vms
       size: 500
   networks:
-    - bridge: vmbr225
-      address: 10.250.225.150
+    - bridge: vmbr151
+      address: 10.250.151.150
       prefix: 24
-      gateway: 10.250.225.1
+      gateway: 10.250.151.1
   # Resolved through torrent-egress's VPN tunnel, never the LAN's Pi-holes.
   nameservers:
     - 1.1.1.1
@@ -33,7 +33,7 @@ pve_vm:
     in:
       - proto: tcp
         port: 22  # SSH, for you and Ansible, through torrent-egress
-        from: 10.250.225.1
+        from: 10.250.151.1
     lan: none
     # The monitoring VM reads its metrics and gets its logs, both through
     # torrent-egress.

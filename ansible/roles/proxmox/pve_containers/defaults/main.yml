@@ -20,26 +20,22 @@ pve_containers_ssh_keys: []
 # Seconds to wait for a container to answer on SSH after it is started.
 pve_containers_ssh_timeout: 120
 
+# The VMs and containers that --limit names. Empty without --limit, and
+# with one that names only the Proxmox host.
+pve_containers_limit: >-
+  {{ query('ansible.builtin.inventory_hostnames', ansible_limit)
+     | intersect((groups['vms'] | default([])) + groups['containers'])
+     if ansible_limit | default('') | length > 0 else [] }}
+# The containers this run sets up: the ones --limit names, or all of them
+# when it names no VM or container.
+pve_containers_selected: >-
+  {{ groups['containers'] | select('in', pve_containers_limit)
+     if pve_containers_limit | length > 0 else groups['containers'] }}
+
 # Each container is a host in the `containers` group with an ansible_host
-# and a `pve_ct` dict. Its number is the last octet of ansible_host
-# (10.0.1.180 -> 180). Every container is unprivileged: root in it is an
-# ordinary user on the Proxmox host. It still shares the host's kernel, so
-# nothing untrusted or reached from the internet belongs in one.
-#   pve_ct:
-#     node: srv1           # Proxmox host it runs on; default: the only one
-#     cores: 1
-#     memory: 512          # MiB
-#     swap: 0              # MiB
-#     disk: 8              # GiB of root disk; set when it is made, never
-#                          # resized by this role
-#     docker: true         # lets Docker run in it (nesting and keyctl)
-#     nameservers:         # instead of pve_containers_nameservers
-#       - 1.1.1.1
-#     running: false       # kept, but switched off: shut down by this role
-#                          # and left out of every play (site.yml)
-#     onboot: false        # stays off when the Proxmox host starts
-#     start_order: 1       # started in this order when the host starts
-#     firewall: {}         # as for a VM (role pve_firewall)
+# and a `pve_ct` dict. Its keys are listed in
+# docs/services/proxmox-machines.md. Every container is unprivileged: root
+# in it is an ordinary user on the Proxmox host.
 # Defaults for the optional keys:
 pve_containers_defaults:
   cores: 1
@@ -47,8 +43,21 @@ pve_containers_defaults:
   swap: 0
   disk: 8
   docker: false
+  shares: []
   running: true
   onboot: true
+
+# Where each dataset of this host is: its pool's name, then its own.
+pve_containers_dataset_paths: >-
+  {%- set out = {} -%}
+  {%- for pool in pve_storage_pools | default([]) -%}
+  {%- for dataset in pool.datasets | default([]) -%}
+  {%- set _ = out.update({dataset.name: '/' ~ pool.name ~ '/' ~ dataset.name}) -%}
+  {%- endfor -%}
+  {%- endfor -%}
+  {{ out }}
+# What Proxmox adds to a user's number in an unprivileged container.
+pve_containers_id_shift: 100000
 
 # The tag of every container this role made. A container with it that is
 # no longer in the inventory is destroyed with its disk; one without it is

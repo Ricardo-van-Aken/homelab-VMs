@@ -10,13 +10,23 @@
   ansible.builtin.assert:
     that:
       - minecraft_world_radius | int >= 0
-      - minecraft_dimension_radius.keys() | difference(['overworld', 'the_nether', 'the_end']) | length == 0
+      - >-
+        minecraft_dimension_radius.keys()
+        | difference(['overworld', 'the_nether', 'the_end']) | length == 0
       - minecraft_dimension_radius.values() | map('int') | select('lt', 0) | list | length == 0
       - minecraft_world is match('^[A-Za-z0-9_-]+$')
-      - minecraft_mods | rejectattr('checksum', 'match', '^sha256:[0-9a-f]{64}$') | list | length == 0
-      - minecraft_mods | map(attribute='url') | map('basename') | unique | length == minecraft_mods | length
-      - minecraft_datapacks | map('basename') | reject('match', '^[A-Za-z0-9._-]+[.]zip$') | list | length == 0
-      - minecraft_datapacks | map('basename') | unique | length == minecraft_datapacks | length
+      - >-
+        minecraft_mods
+        | rejectattr('checksum', 'match', '^sha256:[0-9a-f]{64}$') | list | length == 0
+      - >-
+        minecraft_mods | map(attribute='url') | map('basename') | unique | length
+        == minecraft_mods | length
+      - >-
+        minecraft_datapacks | map('basename')
+        | reject('match', '^[A-Za-z0-9._-]+[.]zip$') | list | length == 0
+      - >-
+        minecraft_datapacks | map('basename') | unique | length
+        == minecraft_datapacks | length
     fail_msg: >-
       minecraft_world_radius must be 0 or more, like every radius in
       minecraft_dimension_radius (of overworld, the_nether or the_end),
@@ -25,162 +35,11 @@
       sha256:<64 hex digits> checksum, and every datapack its own file
       name of letters, digits, dots and dashes, ending in .zip.
 
-- name: Put the data on its own disk
-  when: minecraft_data_device | length > 0
-  block:
-    - name: Look for the data disk
-      ansible.builtin.stat:
-        path: "{{ minecraft_data_device }}"
-      register: minecraft_data_disk
+- name: Data disk, service account and directories
+  ansible.builtin.import_tasks: storage.yml
 
-    - name: Check the data disk is there
-      ansible.builtin.assert:
-        that: minecraft_data_disk.stat.exists
-        fail_msg: >-
-          {{ minecraft_data_device }} does not exist; does the VM have the
-          disk (pve_vm.disks), and has it been restarted since it got it?
-
-    # Only an empty disk is formatted; one with a filesystem is left as it is.
-    - name: Format the data disk
-      community.general.filesystem:
-        dev: "{{ minecraft_data_device }}"
-        fstype: ext4
-
-    - name: Mount the data disk
-      ansible.posix.mount:
-        path: "{{ minecraft_data_dir }}"
-        src: "{{ minecraft_data_device }}"
-        fstype: ext4
-        opts: defaults,noatime
-        state: mounted
-
-- name: Create Minecraft service group
-  ansible.builtin.group:
-    name: "{{ minecraft_user }}"
-    gid: "{{ minecraft_uid }}"
-    system: true
-
-- name: Create Minecraft service account
-  ansible.builtin.user:
-    name: "{{ minecraft_user }}"
-    uid: "{{ minecraft_uid }}"
-    group: "{{ minecraft_user }}"
-    system: true
-    shell: /usr/sbin/nologin
-    create_home: false
-
-- name: Create stacks directory
-  ansible.builtin.file:
-    path: "{{ minecraft_dir | dirname }}"
-    state: directory
-    owner: root
-    group: root
-    mode: "0755"
-
-# The mods and datapacks are root's and mounted read-only: the server cannot
-# change the code it runs.
-- name: Create Minecraft directories
-  ansible.builtin.file:
-    path: "{{ item.path }}"
-    state: directory
-    owner: "{{ item.owner }}"
-    group: "{{ item.owner }}"
-    mode: "{{ item.mode }}"
-  loop:
-    - {path: "{{ minecraft_dir }}", owner: root, mode: "0755"}
-    - {path: "{{ minecraft_data_dir }}", owner: root, mode: "0755"}
-    - {path: "{{ minecraft_data_dir }}/mods", owner: root, mode: "0755"}
-    - {path: "{{ minecraft_data_dir }}/datapacks", owner: root, mode: "0755"}
-    - {path: "{{ minecraft_data_dir }}/data", owner: "{{ minecraft_user }}", mode: "0750"}
-    - {path: "{{ minecraft_data_dir }}/data/config", owner: "{{ minecraft_user }}", mode: "0755"}
-  loop_control:
-    label: "{{ item.path }}"
-
-- name: Download the mods
-  ansible.builtin.get_url:
-    url: "{{ item.url }}"
-    dest: "{{ minecraft_data_dir }}/mods/{{ item.url | basename | urldecode }}"
-    checksum: "{{ item.checksum }}"
-    owner: root
-    group: root
-    mode: "0644"
-  loop: "{{ minecraft_mods }}"
-  loop_control:
-    label: "{{ item.name }}"
-  register: minecraft_mods_downloaded
-
-- name: List the mods on disk
-  ansible.builtin.find:
-    paths: "{{ minecraft_data_dir }}/mods"
-  register: minecraft_mods_found
-
-- name: Remove mods that are no longer listed
-  ansible.builtin.file:
-    path: "{{ item }}"
-    state: absent
-  loop: >-
-    {{ minecraft_mods_found.files | map(attribute='path') | map('basename')
-       | difference(minecraft_mods | map(attribute='url') | map('basename') | map('urldecode'))
-       | map('regex_replace', '^', minecraft_data_dir ~ '/mods/') | list }}
-  register: minecraft_mods_removed
-
-- name: Copy the datapacks
-  ansible.builtin.copy:
-    src: "{{ item }}"
-    dest: "{{ minecraft_data_dir }}/datapacks/{{ item | basename }}"
-    owner: root
-    group: root
-    mode: "0644"
-  loop: "{{ minecraft_datapacks }}"
-  loop_control:
-    label: "{{ item | basename }}"
-  register: minecraft_datapacks_copied
-
-- name: List the datapacks on disk
-  ansible.builtin.find:
-    paths: "{{ minecraft_data_dir }}/datapacks"
-  register: minecraft_datapacks_found
-
-- name: Remove datapacks that are no longer listed
-  ansible.builtin.file:
-    path: "{{ item }}"
-    state: absent
-  loop: >-
-    {{ minecraft_datapacks_found.files | map(attribute='path') | map('basename')
-       | difference(minecraft_datapacks | map('basename'))
-       | map('regex_replace', '^', minecraft_data_dir ~ '/datapacks/') | list }}
-  register: minecraft_datapacks_removed
-
-- name: Create directories for the mods' settings files
-  ansible.builtin.file:
-    path: "{{ minecraft_data_dir }}/data/config/{{ item.dest | dirname }}"
-    state: directory
-    owner: "{{ minecraft_user }}"
-    group: "{{ minecraft_user }}"
-    mode: "0755"
-  loop: "{{ minecraft_config_files }}"
-  loop_control:
-    label: "{{ item.dest }}"
-  when: item.dest | dirname | length > 0
-
-- name: Look for the world
-  ansible.builtin.stat:
-    path: "{{ minecraft_data_dir }}/data/{{ minecraft_world }}/level.dat"
-  register: minecraft_world_file
-
-# A new world is created with the files as they are here. Once it exists,
-# a file on the server is never overwritten.
-- name: Copy the mods' settings files
-  ansible.builtin.copy:
-    src: "{{ item.src }}"
-    dest: "{{ minecraft_data_dir }}/data/config/{{ item.dest }}"
-    owner: "{{ minecraft_user }}"
-    group: "{{ minecraft_user }}"
-    mode: "0644"
-    force: "{{ not minecraft_world_file.stat.exists }}"
-  loop: "{{ minecraft_config_files }}"
-  loop_control:
-    label: "{{ item.dest }}"
+- name: Mods, datapacks and their settings files
+  ansible.builtin.import_tasks: mods.yml
 
 # The server only reads the seed when it creates a world. Remember the one
 # each world was made with, and refuse a different one.
@@ -226,52 +85,8 @@
     group: "{{ minecraft_user }}"
     mode: "0640"
 
-- name: Set up backups
-  when: minecraft_backup_repository | length > 0
-  block:
-    # The values go into a file between single quotes, taken as they are.
-    - name: Check the backup settings
-      ansible.builtin.assert:
-        that:
-          - item | length > 0
-          - item is not search("['\n]")
-        fail_msg: >-
-          minecraft_backup_repository is set, so minecraft_backup_region,
-          _access_key_id, _secret_access_key and _password must be set too,
-          without single quotes or line breaks.
-      loop:
-        - "{{ minecraft_backup_repository }}"
-        - "{{ minecraft_backup_region }}"
-        - "{{ minecraft_backup_access_key_id }}"
-        - "{{ minecraft_backup_secret_access_key }}"
-        - "{{ minecraft_backup_password }}"
-      no_log: true
-
-    - name: Write the backup secrets
-      ansible.builtin.template:
-        src: backup.env.j2
-        dest: "{{ minecraft_dir }}/backup.env"
-        owner: root
-        group: root
-        mode: "0600"
-      no_log: true
-
-    - name: Install the restore command
-      ansible.builtin.template:
-        src: minecraft-restore.j2
-        dest: /usr/local/bin/minecraft-restore
-        owner: root
-        group: root
-        mode: "0755"
-
-- name: Remove what backups leave behind when they are off
-  ansible.builtin.file:
-    path: "{{ item }}"
-    state: absent
-  loop:
-    - "{{ minecraft_dir }}/backup.env"
-    - /usr/local/bin/minecraft-restore
-  when: minecraft_backup_repository | length == 0
+- name: Backup secrets and the restore command
+  ansible.builtin.import_tasks: backups.yml
 
 - name: Render compose file
   ansible.builtin.template:
@@ -281,39 +96,8 @@
     group: root
     mode: "0644"
 
-# Before the first start, which would make a new world otherwise.
-- name: Load the world from the newest backup on a server without one
-  when:
-    - minecraft_backup_repository | length > 0
-    - minecraft_backup_load_new_server | bool
-    - not minecraft_world_file.stat.exists
-  block:
-    # A bucket nothing was backed up to yet is not an error.
-    - name: Look for backups of the world
-      ansible.builtin.command: >-
-        docker compose --project-directory {{ minecraft_dir }}
-        run --rm --no-deps restore
-        snapshots --tag {{ minecraft_world }} --json
-      register: minecraft_backups
-      changed_when: false
-      failed_when:
-        - minecraft_backups.rc != 0
-        - minecraft_backups.stderr is not search('Is there a repository at the following location')
-
-    - name: Load the newest backup
-      ansible.builtin.command: >-
-        docker compose --project-directory {{ minecraft_dir }}
-        run --rm --no-deps restore
-        restore latest --tag {{ minecraft_world }} --target /
-        --include /data/{{ minecraft_world }}
-        {% for path in minecraft_backup_settings %}
-        --include /data/{{ path }}
-        {% endfor %}
-      register: minecraft_backup_loaded
-      changed_when: true
-      when:
-        - minecraft_backups.rc == 0
-        - minecraft_backups.stdout_lines | last | default('[]') | from_json | length > 0
+- name: The world from a backup, on a server without one
+  ansible.builtin.import_tasks: restore.yml
 
 - name: Render the map's Caddy site
   ansible.builtin.template:
@@ -335,53 +119,8 @@
     wait_timeout: 900
   register: minecraft_deploy
 
-# Once per world: after that the border belongs to the running server, and
-# a change made there is kept. Each dimension has a border of its own.
-- name: Look whether the world was given its border
-  ansible.builtin.stat:
-    path: "{{ minecraft_dir }}/{{ minecraft_world }}.border"
-  register: minecraft_border_file
-
-- name: Give a new world its border
-  ansible.builtin.command: >-
-    docker exec minecraft rcon-cli execute in minecraft:{{ item }} run
-    worldborder set {{ minecraft_dimension_radius[item] | default(minecraft_world_radius) | int * 2 }}
-  loop:
-    - overworld
-    - the_nether
-    - the_end
-  register: minecraft_border
-  changed_when: true
-  failed_when: minecraft_border.rc != 0 or minecraft_border.stdout is not search('world border')
-  when:
-    - minecraft_dimension_radius[item] | default(minecraft_world_radius) | int > 0
-    - not minecraft_border_file.stat.exists
-    # A loaded world brings the border it had.
-    - minecraft_backup_loaded is not defined or minecraft_backup_loaded is skipped
-
-- name: Give a new world its game rules
-  ansible.builtin.command: >-
-    docker exec minecraft rcon-cli gamerule {{ item.key }} {{ item.value }}
-  loop: "{{ minecraft_gamerules | dict2items }}"
-  register: minecraft_gamerule
-  changed_when: true
-  failed_when: minecraft_gamerule.rc != 0 or minecraft_gamerule.stdout is not search('now set to')
-  when:
-    - not minecraft_border_file.stat.exists
-    # A loaded world brings the rules it had.
-    - minecraft_backup_loaded is not defined or minecraft_backup_loaded is skipped
-
-- name: Remember the world was given its border and game rules
-  ansible.builtin.copy:
-    content: "{{ minecraft_world_radius }}\n"
-    dest: "{{ minecraft_dir }}/{{ minecraft_world }}.border"
-    owner: root
-    group: root
-    mode: "0644"
-    force: false
-  when: >-
-    minecraft_world_radius | int > 0 or minecraft_gamerules | length > 0
-    or minecraft_dimension_radius.values() | map('int') | select('gt', 0) | list | length > 0
+- name: Border and game rules of a new world
+  ansible.builtin.import_tasks: world.yml
 
 # A running server only loads its mods and datapacks when it starts.
 - name: Restart Minecraft to load the changed mods and datapacks
@@ -396,75 +135,5 @@
       minecraft_mods_downloaded.changed or minecraft_mods_removed.changed
       or minecraft_datapacks_copied.changed or minecraft_datapacks_removed.changed
 
-# A mod writes its settings on its first start, so these come after it.
-# Geyser's default makes Bedrock players log in with a Java account;
-# Floodgate lets in their Xbox account.
-- name: Let Bedrock players in with their Xbox account
-  ansible.builtin.lineinfile:
-    path: "{{ minecraft_data_dir }}/data/config/Geyser-Fabric/config.yml"
-    regexp: '^(\s*)auth-type:'
-    line: '\1auth-type: floodgate'
-    backrefs: true
-  register: minecraft_geyser_auth
-
-# BlueMap draws nothing until its settings agree to downloading the game's
-# textures from Mojang, which the EULA above covers.
-- name: Let BlueMap draw the map
-  when: minecraft_mods | selectattr('name', 'equalto', 'bluemap') | list | length > 0
-  block:
-    - name: Wait for BlueMap's settings
-      ansible.builtin.wait_for:
-        path: "{{ minecraft_data_dir }}/data/config/bluemap/core.conf"
-        timeout: 120
-
-    - name: Agree to BlueMap's download
-      ansible.builtin.lineinfile:
-        path: "{{ minecraft_data_dir }}/data/config/bluemap/core.conf"
-        regexp: '^accept-download:'
-        line: 'accept-download: true'
-      register: minecraft_map_accept
-
-    # BlueMap writes its maps' settings once, for the world of that moment,
-    # and writes new ones only when it finds none.
-    - name: List the maps' settings
-      ansible.builtin.find:
-        paths: "{{ minecraft_data_dir }}/data/config/bluemap/maps"
-        patterns: "*.conf"
-      register: minecraft_maps
-
-    - name: List the maps of this world
-      ansible.builtin.find:
-        paths: "{{ minecraft_data_dir }}/data/config/bluemap/maps"
-        patterns: "*.conf"
-        contains: '^world: "{{ minecraft_world }}"\s*$'
-      register: minecraft_maps_current
-
-    - name: Remove the maps of another world, settings and drawing
-      ansible.builtin.file:
-        path: "{{ item }}"
-        state: absent
-      loop: >-
-        {{ (minecraft_maps.files | map(attribute='path')
-            | difference(minecraft_maps_current.files | map(attribute='path')) | list)
-           | map('regex_replace', '^.*/([^/]+)[.]conf$',
-                 minecraft_data_dir ~ '/data/bluemap/web/maps/\\1') | list
-           + (minecraft_maps.files | map(attribute='path')
-              | difference(minecraft_maps_current.files | map(attribute='path')) | list) }}
-      register: minecraft_maps_removed
-
-    - name: Let BlueMap write the settings of this world's maps
-      ansible.builtin.file:
-        path: "{{ minecraft_data_dir }}/data/config/bluemap/maps"
-        state: absent
-      register: minecraft_maps_reset
-      when: minecraft_maps_current.matched == 0
-
-- name: Restart Minecraft to load the changed settings
-  community.docker.docker_compose_v2:
-    project_src: "{{ minecraft_dir }}"
-    state: restarted
-    wait: true
-    wait_timeout: 900
-  when: >-
-    minecraft_geyser_auth.changed or minecraft_map_accept.changed
-    or minecraft_maps_removed.changed or minecraft_maps_reset.changed
+- name: Settings the mods write at their first start
+  ansible.builtin.import_tasks: mod_settings.yml

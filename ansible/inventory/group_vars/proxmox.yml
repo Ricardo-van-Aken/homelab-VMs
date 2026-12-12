@@ -35,9 +35,10 @@ pve_containers_ssh_keys: "{{ ssh_keys_authorized }}"
 
 # Bridges without a physical port or host address (role pve_network), one
 # per isolated VM; each one's only way out is its own egress VM. Named after
-# that egress VM's last octet: egress 10.0.1.225 serves vmbr225 and
-# 10.250.225.0/24. Lower numbers are kept for networks that are not isolated.
-pve_network_isolated_bridges: [vmbr225, vmbr226]
+# that egress VM's last octet: egress 10.0.1.151 serves vmbr151 and
+# 10.250.151.0/24.
+pve_network_isolated_bridges: [vmbr112, vmbr151, vmbr171]
+pve_network_other_bridges: ["{{ pve_template_bridge }}"]
 
 # The web UI's name and certificate (role pve_webui), with the same
 # Let's Encrypt account and DNS provider as the other web UIs.
@@ -53,4 +54,6 @@ pve_firewall_admin: "{{ homelab_admin }}"
 pve_firewall_dns: "{{ pve_vms_nameservers }}"
 pve_firewall_monitoring: ["{{ homelab_monitoring }}"]
 pve_firewall_metrics_port: "{{ alloy_port }}"
+# The monitoring VM's exporter reads the host's API (role pve_metrics).
+pve_firewall_monitoring_api: true
 pve_firewall_logs_port: "{{ grafana_logs_port }}"

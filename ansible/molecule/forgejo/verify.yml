@@ -73,3 +73,18 @@
           - "'sysadmin' in forgejo_admins.stdout"
           - "'tester' in forgejo_all_users.stdout"
           - "'tester' not in forgejo_admins.stdout"
+
+    # A private organisation is listed for its members only.
+    - name: Read the organisations of the regular account
+      ansible.builtin.uri:
+        url: http://127.0.0.1:3000/api/v1/users/tester/orgs
+        url_username: tester
+        url_password: molecule-test-only
+        force_basic_auth: true
+      register: forgejo_tester_orgs
+
+    - name: Assert the organisation exists, private, with the account in it
+      ansible.builtin.assert:
+        that:
+          - forgejo_tester_orgs.json | map(attribute='username') | list == ['testers']
+          - forgejo_tester_orgs.json[0].visibility == 'private'

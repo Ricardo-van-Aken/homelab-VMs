@@ -1,0 +1,56 @@
+---
+# How the dashboards were loaded before; both ways at once would fight over
+# the same dashboards.
+- name: Remove the earlier way of loading dashboards
+  ansible.builtin.file:
+    path: "{{ grafana_dir }}/provisioning/dashboards/files.yml"
+    state: absent
+  notify: Restart the Grafana stack
+
+- name: List the dashboards on this machine
+  ansible.builtin.find:
+    paths: "{{ grafana_dir }}/dashboards"
+    patterns: "*.json"
+    recurse: true
+  register: grafana_dashboards_present
+
+# A dashboard that was moved or removed in this role would stay behind, and
+# Grafana refuses two files with the same dashboard.
+- name: Remove the dashboards this role no longer has
+  vars:
+    kept: >-
+      {{ query('community.general.filetree', role_path ~ '/files/dashboards')
+         | selectattr('state', 'equalto', 'file') | map(attribute='path')
+         | map('regex_replace', '^', grafana_dir ~ '/dashboards/') | list }}
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ grafana_dashboards_present.files | map(attribute='path') | difference(kept) }}"
+
+- name: List the dashboard folders on this machine
+  ansible.builtin.find:
+    paths: "{{ grafana_dir }}/dashboards"
+    file_type: directory
+    recurse: true
+  register: grafana_folders_present
+
+# A directory is a folder in Grafana, also when it is empty.
+- name: Remove the dashboard folders this role no longer has
+  vars:
+    kept: >-
+      {{ query('community.general.filetree', role_path ~ '/files/dashboards')
+         | selectattr('state', 'equalto', 'directory') | map(attribute='path')
+         | map('regex_replace', '^', grafana_dir ~ '/dashboards/') | list }}
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ grafana_folders_present.files | map(attribute='path') | difference(kept) }}"
+
+- name: Copy the dashboards
+  ansible.builtin.copy:
+    src: dashboards/
+    dest: "{{ grafana_dir }}/dashboards/"
+    owner: root
+    group: "{{ grafana_user }}"
+    mode: "0640"
+    directory_mode: "0750"

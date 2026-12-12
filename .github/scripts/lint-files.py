@@ -26,13 +26,13 @@ EVERYTHING = (
     ".github/workflows/build-image.yml",
     "ansible/.ansible-lint",
     "ansible/ansible.cfg",
-    "ansible/docker/analysis/",
     "ansible/requirements.yml",
+    "docker/ansible/analysis/",
 )
 # A change here re-runs yamllint on everything.
 ALL_YAML = (".yamllint",)
 # Not linted, as in ansible/.ansible-lint and .yamllint.
-SKIPPED = ("ansible/docker/", "ansible/collections/", "ansible/galaxy_roles/", "ansible/.ansible/")
+SKIPPED = ("docker/", "ansible/collections/", "ansible/galaxy_roles/", "ansible/.ansible/")
 
 
 def is_yaml(path: str) -> bool:

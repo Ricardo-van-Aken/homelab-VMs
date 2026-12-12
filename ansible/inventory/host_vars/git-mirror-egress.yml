@@ -1,0 +1,49 @@
+---
+# Facts about this machine. Service settings live in group_vars/<service>.yml.
+# The git-mirror VM's only way in and out. Numbered next to forgejo-git
+# (.110) and git-mirror (.111): the three are one system.
+ansible_host: 10.0.1.112
+
+# The VM as the Proxmox host builds it.
+# Its VMID is the 8 bits of its IP on our LAN (= ansible_host: 112).
+pve_vm:
+  cores: 1
+  # The agent (role alloy) alone holds about 270 MB. New from the template
+  # it did not boot with this: its first start was with 2048.
+  memory: 768
+  start_order: 2  # before git-mirror, whose only way out it is
+  untrusted: true
+  # The LAN, and the gateway address of git-mirror's isolated network.
+  networks:
+    - bridge: vmbr0
+    - bridge: vmbr112
+      address: 10.250.112.1
+      prefix: 24
+      forwards: true
+  firewall:
+    in:
+      - iface: net1  # all traffic from git-mirror, to forward out
+        from: 10.250.112.0/24
+      - proto: tcp
+        port: 80  # repositories pushed by forgejo-git, passed on to git-mirror
+        from: "{{ hostvars['forgejo-git'].ansible_host }}"
+    # What is passed on to git-mirror for the monitoring VM.
+    monitoring_ports: "{{ egress_monitoring_ports.values() | list }}"
+
+# Role egress.
+egress_isolated:
+  address: 10.250.112.1
+  network: 10.250.112.0/24
+  vm: 10.250.112.111
+# No tunnel yet: nobody outside reaches git-mirror, and it reaches the
+# internet, for its updates and certificate, through the home connection.
+# TODO: give it a way in from the internet that hides the home address,
+# then set egress_outbound_lan to false.
+egress_vpn: false
+egress_outbound_lan: true
+egress_inbound: []
+# The LAN's Forgejo pushes the repositories that are mirrored.
+egress_lan_inbound:
+  - from: "{{ hostvars['forgejo-git'].ansible_host }}"
+    proto: tcp
+    port: 80  # git over HTTP, through Caddy on git-mirror

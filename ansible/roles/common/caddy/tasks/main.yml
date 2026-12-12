@@ -65,7 +65,7 @@
 # uses the DNS challenge gets the token.
 - name: Write the DNS token
   ansible.builtin.copy:
-    content: "CADDY_DNS_TOKEN={{ caddy_dns_token if caddy_challenge == 'dns' else '' }}\n"
+    content: "CADDY_DNS_TOKEN={{ caddy_dns_token if caddy_https | bool and caddy_challenge == 'dns' else '' }}\n"
     dest: "{{ caddy_dir }}/caddy.env"
     owner: root
     group: root

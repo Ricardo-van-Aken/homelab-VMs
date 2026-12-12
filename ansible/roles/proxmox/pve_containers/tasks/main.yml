@@ -18,6 +18,14 @@
     fail_msg: "{{ item }} needs ansible_host and a pve_ct dict in its host_vars"
   loop: "{{ groups['containers'] }}"
 
+- name: Require datasets that exist
+  ansible.builtin.assert:
+    that: >-
+      hostvars[item].pve_ct.shares | default([]) | map(attribute='dataset')
+      | difference(pve_containers_dataset_paths.keys()) | length == 0
+    fail_msg: "{{ item }} has a share whose dataset is not in pve_storage_pools"
+  loop: "{{ groups['containers'] }}"
+
 # A container shares the host's kernel.
 - name: Refuse untrusted containers
   ansible.builtin.assert:
@@ -54,7 +62,7 @@
 
 - name: Manage each container on this node
   ansible.builtin.include_tasks: container.yml
-  loop: "{{ groups['containers'] }}"
+  loop: "{{ pve_containers_selected }}"
   loop_control:
     loop_var: pve_containers_name
   vars:
@@ -93,10 +101,10 @@
     pve_containers_leaving: >-
       {%- set out = [] -%}
       {%- for container in pve_containers_strangers.results -%}
-      {%- if container.stdout is search(tagged, multiline=true)
-             and container.stdout is not search('^template: 1', multiline=true) -%}
-      {%- set _ = out.append(container.item) -%}
-      {%- endif -%}
+        {%- if container.stdout is search(tagged, multiline=true)
+               and container.stdout is not search('^template: 1', multiline=true) -%}
+          {%- set _ = out.append(container.item) -%}
+        {%- endif -%}
       {%- endfor -%}
       {{ out }}
 

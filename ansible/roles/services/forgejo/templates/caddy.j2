@@ -1,5 +1,28 @@
 # {{ ansible_managed }}
 {{ caddy_scheme }}{{ forgejo_domain }} {
 	import dns_challenge
+{% if forgejo_trusted_addresses %}
+
+	# Everyone reads and clones. Signing in, the API and pushing are for
+	# the trusted addresses only; for anyone else those do not exist.
+	@changes {
+		not remote_ip {{ forgejo_trusted_addresses | join(' ') }}
+		not method GET HEAD
+		not path */git-upload-pack
+	}
+	@accounts {
+		not remote_ip {{ forgejo_trusted_addresses | join(' ') }}
+		path /user/* /login/* /api/* /admin /admin/* /-/* /swagger* /notifications* /org/create /repo/create /repo/migrate */git-receive-pack
+	}
+	@pushes {
+		not remote_ip {{ forgejo_trusted_addresses | join(' ') }}
+		path */info/refs
+		query service=git-receive-pack
+	}
+	respond @changes 404
+	respond @accounts 404
+	respond @pushes 404
+{% endif %}
+
 	reverse_proxy 127.0.0.1:{{ forgejo_http_port }}
 }

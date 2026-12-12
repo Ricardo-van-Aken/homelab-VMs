@@ -2,7 +2,6 @@
 profile: production
 exclude_paths:
   - .git/
-  - docker/
   - collections/
   - galaxy_roles/
   - .ansible/

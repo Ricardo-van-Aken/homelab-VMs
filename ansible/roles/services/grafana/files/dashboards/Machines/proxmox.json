@@ -1,0 +1,375 @@
+{
+  "uid": "proxmox",
+  "title": "Proxmox",
+  "description": "What a Proxmox host says about its VMs, containers and storage: what runs, what each is given, and how full the storage is.",
+  "tags": ["homelab", "machines", "provisioned"],
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": false,
+  "time": {"from": "now-6h", "to": "now"},
+  "refresh": "30s",
+  "timezone": "browser",
+  "graphTooltip": 1,
+  "links": [
+    {
+      "type": "dashboards",
+      "title": "Machines",
+      "tags": ["machines"],
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": true
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "node",
+        "label": "Node",
+        "type": "query",
+        "datasource": {"type": "prometheus", "uid": "prometheus"},
+        "query": {"query": "label_values(pve_node_info, instance)", "refId": "A"},
+        "definition": "label_values(pve_node_info, instance)",
+        "refresh": 2,
+        "sort": 1,
+        "includeAll": false,
+        "multi": false
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "text",
+      "title": "",
+      "transparent": true,
+      "gridPos": {"x": 0, "y": 0, "w": 24, "h": 2},
+      "options": {
+        "mode": "markdown",
+        "content": "What a Proxmox host says about its VMs, containers and storage: what runs, what each is given, and how full the storage is."
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Running",
+      "description": "The VMs and containers on $node that run now.",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 0, "y": 2, "w": 6, "h": 4},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "count(pve_up{instance=\"$node\", id=~\"(qemu|lxc)/.*\"} == 1) or vector(0)",
+          "datasource": {"type": "prometheus", "uid": "prometheus"}
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {"decimals": 0, "min": 0, "color": {"mode": "fixed", "fixedColor": "green"}},
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {"calcs": ["lastNotNull"]},
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Kept off",
+      "description": "The VMs and containers on $node that are off and stay off when the host starts.",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 6, "y": 2, "w": 6, "h": 4},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "count((pve_up{instance=\"$node\", id=~\"(qemu|lxc)/.*\"} == 0) unless on (id) (pve_onboot_status{instance=\"$node\"} == 1)) or vector(0)",
+          "datasource": {"type": "prometheus", "uid": "prometheus"}
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {"decimals": 0, "min": 0, "color": {"mode": "fixed", "fixedColor": "blue"}},
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {"calcs": ["lastNotNull"]},
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Down",
+      "description": "The VMs and containers on $node that are off, but start when the host starts: these should be running.",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 12, "y": 2, "w": 6, "h": 4},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "count((pve_up{instance=\"$node\", id=~\"(qemu|lxc)/.*\"} == 0) and on (id) (pve_onboot_status{instance=\"$node\"} == 1)) or vector(0)",
+          "datasource": {"type": "prometheus", "uid": "prometheus"}
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "min": 0,
+          "color": {"mode": "thresholds"},
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {"color": "green", "value": null},
+              {"color": "red", "value": 1}
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {"calcs": ["lastNotNull"]},
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Proxmox VE",
+      "description": "The version $node runs.",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 18, "y": 2, "w": 6, "h": 4},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "pve_version_info{instance=\"$node\"}",
+          "legendFormat": "{{version}}",
+          "instant": true,
+          "datasource": {"type": "prometheus", "uid": "prometheus"}
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {"color": {"mode": "fixed", "fixedColor": "text"}},
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {"calcs": ["lastNotNull"]},
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "name",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 6,
+      "type": "table",
+      "title": "VMs and containers of $node",
+      "description": "Cores, memory and disk are what the machine is given, not what it uses.",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 0, "y": 6, "w": 24, "h": 12},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (id, name) (pve_up{instance=\"$node\"} * on (id, instance) group_left (name) pve_guest_info{instance=\"$node\"})",
+          "format": "table",
+          "instant": true,
+          "datasource": {"type": "prometheus", "uid": "prometheus"}
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (id) (pve_onboot_status{instance=\"$node\"})",
+          "format": "table",
+          "instant": true,
+          "datasource": {"type": "prometheus", "uid": "prometheus"}
+        },
+        {
+          "refId": "C",
+          "expr": "sum by (id) (pve_cpu_usage_limit{instance=\"$node\", id=~\"(qemu|lxc)/.*\"})",
+          "format": "table",
+          "instant": true,
+          "datasource": {"type": "prometheus", "uid": "prometheus"}
+        },
+        {
+          "refId": "D",
+          "expr": "sum by (id) (pve_memory_size_bytes{instance=\"$node\", id=~\"(qemu|lxc)/.*\"})",
+          "format": "table",
+          "instant": true,
+          "datasource": {"type": "prometheus", "uid": "prometheus"}
+        },
+        {
+          "refId": "E",
+          "expr": "sum by (id) (pve_disk_size_bytes{instance=\"$node\", id=~\"(qemu|lxc)/.*\"})",
+          "format": "table",
+          "instant": true,
+          "datasource": {"type": "prometheus", "uid": "prometheus"}
+        },
+        {
+          "refId": "F",
+          "expr": "sum by (id) (pve_uptime_seconds{instance=\"$node\", id=~\"(qemu|lxc)/.*\"})",
+          "format": "table",
+          "instant": true,
+          "datasource": {"type": "prometheus", "uid": "prometheus"}
+        }
+      ],
+      "transformations": [
+        {"id": "joinByField", "options": {"byField": "id", "mode": "outer"}},
+        {"id": "filterFieldsByName", "options": {"include": {"pattern": "/^(id|name|Value.*)$/"}}},
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "name": 0,
+              "id": 1,
+              "Value #A": 2,
+              "Value #B": 3,
+              "Value #C": 4,
+              "Value #D": 5,
+              "Value #E": 6,
+              "Value #F": 7
+            },
+            "renameByName": {
+              "name": "Machine",
+              "id": "Number",
+              "Value #A": "State",
+              "Value #B": "Starts with the host",
+              "Value #C": "Cores",
+              "Value #D": "Memory",
+              "Value #E": "Root disk",
+              "Value #F": "Running for"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {"custom": {"align": "auto"}},
+        "overrides": [
+          {
+            "matcher": {"id": "byName", "options": "State"},
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {"text": "off", "color": "blue", "index": 0},
+                      "1": {"text": "running", "color": "green", "index": 1}
+                    }
+                  }
+                ]
+              },
+              {"id": "custom.cellOptions", "value": {"type": "color-text"}}
+            ]
+          },
+          {
+            "matcher": {"id": "byName", "options": "Starts with the host"},
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {"text": "no", "index": 0},
+                      "1": {"text": "yes", "index": 1}
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {"id": "byName", "options": "Memory"},
+            "properties": [{"id": "unit", "value": "bytes"}]
+          },
+          {
+            "matcher": {"id": "byName", "options": "Root disk"},
+            "properties": [{"id": "unit", "value": "bytes"}]
+          },
+          {
+            "matcher": {"id": "byName", "options": "Running for"},
+            "properties": [{"id": "unit", "value": "dtdurations"}]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [{"displayName": "Number", "desc": false}]
+      }
+    },
+    {
+      "id": 7,
+      "type": "bargauge",
+      "title": "Storage of $node in use",
+      "description": "The share of each Proxmox storage that is in use.",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 0, "y": 18, "w": 12, "h": 8},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(pve_disk_usage_bytes{instance=\"$node\", id=~\"storage/.*\"} / pve_disk_size_bytes{instance=\"$node\", id=~\"storage/.*\"}) * on (id, instance) group_left (storage) pve_storage_info{instance=\"$node\"}",
+          "legendFormat": "{{storage}}",
+          "instant": true,
+          "datasource": {"type": "prometheus", "uid": "prometheus"}
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 1,
+          "min": 0,
+          "max": 1,
+          "color": {"mode": "thresholds"},
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {"color": "green", "value": null},
+              {"color": "yellow", "value": 0.75},
+              {"color": "red", "value": 0.9}
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {"calcs": ["lastNotNull"]},
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": true,
+        "valueMode": "color"
+      }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Storage of $node in use, over time",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 12, "y": 18, "w": 12, "h": 8},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "pve_disk_usage_bytes{instance=\"$node\", id=~\"storage/.*\"} * on (id, instance) group_left (storage) pve_storage_info{instance=\"$node\"}",
+          "legendFormat": "{{storage}}",
+          "datasource": {"type": "prometheus", "uid": "prometheus"}
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0,
+          "custom": {"lineWidth": 1, "fillOpacity": 10, "showPoints": "never"}
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {"displayMode": "list", "placement": "bottom"},
+        "tooltip": {"mode": "multi", "sort": "desc"}
+      }
+    }
+  ]
+}

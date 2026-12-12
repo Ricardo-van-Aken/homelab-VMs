@@ -1,0 +1,14 @@
+---
+# Puts a VM or container in the groups `stopped` and `isolated`, for this
+# run only. Plays select machines with them.
+- name: Add a machine with running false to the group stopped
+  ansible.builtin.group_by:
+    key: stopped
+  changed_when: false
+  when: not (pve_vm | default(pve_ct)).running | default(true) | bool
+
+- name: Add a machine with an egress VM to the group isolated
+  ansible.builtin.group_by:
+    key: isolated
+  changed_when: false
+  when: isolated_egress is defined

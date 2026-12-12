@@ -1,0 +1,81 @@
+---
+- name: Create regular users
+  when: forgejo_users | length > 0
+  block:
+    - name: List users
+      ansible.builtin.command: docker exec --user git forgejo forgejo admin user list
+      register: forgejo_user_list
+      changed_when: false
+
+    # Same checks as for the admin, plus Forgejo's username rules: letters,
+    # digits, dash, underscore and dot. One assert over the whole list, not
+    # a loop: a failed loop item would print the entry, password included.
+    - name: Check the user values
+      vars:
+        unusable: >-
+          {%- set bad = [] -%}
+          {%- for u in forgejo_users -%}
+            {%- if not (u.name is match('\A[A-Za-z0-9][A-Za-z0-9._-]*\Z')
+                        and u.email is match('\A\S+@\S+\Z')
+                        and u.password is match('\A\S(.*\S)?\Z')
+                        and u.password | length >= 8) -%}
+              {%- set _ = bad.append(loop.index) -%}
+            {%- endif -%}
+          {%- endfor -%}
+          {{ bad }}
+      ansible.builtin.assert:
+        that: unusable | length == 0
+        quiet: true
+        fail_msg: >-
+          forgejo_users entries {{ unusable | join(', ') }} are not usable: the
+          name has characters other than letters, digits, dash, underscore and
+          dot, a value has leading or trailing whitespace (a line break at the
+          end of the value in secrets.sops.yaml?), the password is
+          shorter than 8 characters, or the email address has no @.
+
+    # The list is a table: ID, Username, Email, ... Take the second column
+    # of the rows that start with an ID.
+    - name: Create missing users
+      vars:
+        existing: >-
+          {{ forgejo_user_list.stdout_lines | select('match', '^\s*\d+\s')
+             | map('split') | map(attribute=1) | list }}
+      ansible.builtin.command:
+        argv:
+          - docker
+          - exec
+          - --user
+          - git
+          - forgejo
+          - forgejo
+          - admin
+          - user
+          - create
+          - --must-change-password=false
+          - --username
+          - "{{ item.name }}"
+          - --password
+          - "{{ item.password }}"
+          - --email
+          - "{{ item.email }}"
+      loop: "{{ forgejo_users }}"
+      loop_control:
+        label: "user {{ ansible_loop.index }}"
+        extended: true
+      when: item.name not in existing
+      register: forgejo_user_create
+      changed_when: true
+      failed_when: false
+      no_log: true
+
+    # The create task hides its output to keep the passwords out of the log.
+    # Forgejo's own message does not contain them, so it can be shown; the
+    # registered results (which hold the command line) are not.
+    - name: Report users Forgejo refused
+      vars:
+        refused: >-
+          {{ forgejo_user_create.results | selectattr('rc', 'defined')
+             | rejectattr('rc', 'equalto', 0) | map(attribute='stderr') | list }}
+      ansible.builtin.fail:
+        msg: "Forgejo refused {{ refused | length }} user(s): {{ refused | join(' | ') }}"
+      when: refused | length > 0

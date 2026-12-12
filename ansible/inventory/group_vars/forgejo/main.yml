@@ -21,3 +21,9 @@ forgejo_admin_user: sysadmin
 #   - name: <string>
 #     email: <email address>
 #     password: <string, 8 characters or more>
+
+# Organisations, made once, with their owners from the accounts above.
+# TODO: name yours and its owners.
+# forgejo_organisations:
+#   - name: <string>
+#     owners: [<account>]

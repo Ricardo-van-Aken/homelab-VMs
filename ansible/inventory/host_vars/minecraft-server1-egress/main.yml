@@ -1,11 +1,14 @@
 ---
 # Facts about this machine. Service settings live in group_vars/<service>.yml.
 # The minecraft-server1 VM's only way in and out.
-ansible_host: 10.0.1.226
+ansible_host: 10.0.1.171
 
 # The VM as the Proxmox host builds it.
-# Its VMID is the 8 bits of its IP on our LAN (= ansible_host: 226).
+# Its VMID is the 8 bits of its IP on our LAN (= ansible_host: 171).
 pve_vm:
+  # Kept, but switched off (docs/services/minecraft.md).
+  # TODO: remove this line to run the Minecraft server again.
+  running: false
   cores: 1
   memory: 768  # the agent (role alloy) alone holds about 270 MB
   start_order: 2  # before minecraft-server1, whose only way out it is
@@ -13,33 +16,30 @@ pve_vm:
   # The LAN, and the gateway address of minecraft-server1's isolated network.
   networks:
     - bridge: vmbr0
-    - bridge: vmbr226
-      address: 10.250.226.1
+    - bridge: vmbr171
+      address: 10.250.171.1
       prefix: 24
       forwards: true
   firewall:
     in:
       - iface: net1  # all traffic from minecraft-server1, to forward into the VPN tunnel
-        from: 10.250.226.0/24
+        from: 10.250.171.0/24
     # What is passed on to minecraft-server1 for the monitoring VM.
     monitoring_ports: "{{ egress_monitoring_ports.values() | list }}"
 
 # Role egress.
 egress_isolated:
-  address: 10.250.226.1
-  network: 10.250.226.0/24
-  vm: 10.250.226.170
-# The tunnel to the rented server players connect to. The two ends make
-# their own keys and read each other's public half. For a relay that is not
-# in this inventory, remove egress_relay and set egress_vpn_endpoint and
-# egress_vpn_peer_public_key to what its operator gives you.
+  address: 10.250.171.1
+  network: 10.250.171.0/24
+  vm: 10.250.171.170
+# The tunnel to the rented server players connect to; set up as in
+# docs/services/minecraft-tunnel.md.
 # TODO: uncomment these three settings together with the relay in
 # hosts.yml. They refer to it, and fail without it in the inventory.
 # egress_relay: minecraft-server1-relay
-# This end's address in the tunnel; the relay's relay_address is in the
-# same network.
-# egress_vpn_address: 10.99.226.2/32
-# egress_vpn_endpoint: "{{ hostvars[egress_relay].ansible_host }}:{{ hostvars[egress_relay].relay_port }}"
+# egress_vpn_address: 10.99.226.2/32  # this end's address in the tunnel
+# egress_vpn_endpoint: >-
+#   {{ hostvars[egress_relay].ansible_host }}:{{ hostvars[egress_relay].relay_port }}
 # Ports passed from the tunnel to minecraft-server1.
 egress_inbound:
   - proto: tcp

@@ -7,9 +7,9 @@
 
 # This machine's address on the isolated network, the network, and the VM
 # on it.
-#   address: 10.250.225.1
-#   network: 10.250.225.0/24
-#   vm: 10.250.225.150
+#   address: 10.250.151.1
+#   network: 10.250.151.0/24
+#   vm: 10.250.151.150
 egress_isolated: {}
 
 # Switches the tunnel below off without removing its settings.
@@ -53,6 +53,13 @@ egress_monitoring_logs_port: 3100
 # machine that is passed on to it.
 egress_monitoring_ports:
   9100: 9101  # the agent (alloy_port)
+
+# Ports of the VM one machine on the LAN may reach, through this machine's
+# LAN address. Nothing else on the LAN reaches the VM.
+#   - from: 10.0.1.110
+#     proto: tcp
+#     port: 443        # say why it is open
+egress_lan_inbound: []
 
 # A second way in: a NetBird network somebody else runs, in which a public
 # server passes ports to this machine. That server must masquerade, so

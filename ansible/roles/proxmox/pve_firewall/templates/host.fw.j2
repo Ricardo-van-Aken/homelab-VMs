@@ -9,3 +9,6 @@ IN ACCEPT -source +admin -p tcp -dport 22 # SSH, for you and Ansible
 IN ACCEPT -source +admin -p tcp -dport 8006 # Proxmox web UI and API
 IN ACCEPT -source +lan -p icmp # ping
 IN ACCEPT -source +monitoring -p tcp -dport {{ pve_firewall_metrics_port }} # metrics, collected by the monitoring VM
+{% if pve_firewall_monitoring_api | bool %}
+IN ACCEPT -source +monitoring -p tcp -dport 8006 # the API, read by the monitoring VM's exporter
+{% endif %}

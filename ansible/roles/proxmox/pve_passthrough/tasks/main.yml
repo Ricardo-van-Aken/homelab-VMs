@@ -4,7 +4,9 @@
     that:
       - pve_passthrough_iommu in ['intel', 'amd']
       - pve_passthrough_bootloader in ['grub', 'proxmox-boot-tool']
-      - pve_passthrough_gpu_vendors | difference(pve_passthrough_vendor_modules.keys() | list) | length == 0
+      - >-
+        pve_passthrough_gpu_vendors
+        | difference(pve_passthrough_vendor_modules.keys() | list) | length == 0
     fail_msg: check pve_passthrough_iommu, pve_passthrough_bootloader and pve_passthrough_gpu_vendors
 
 - name: Resolve kernel parameters and modules
@@ -13,7 +15,8 @@
       {{ [pve_passthrough_iommu ~ '_iommu=on', 'iommu=pt']
          + ([] if pve_passthrough_host_console else ['initcall_blacklist=sysfb_init']) }}
     pve_passthrough_blacklist_modules: >-
-      {{ pve_passthrough_gpu_vendors | map('extract', pve_passthrough_vendor_modules) | flatten | unique }}
+      {{ pve_passthrough_gpu_vendors | map('extract', pve_passthrough_vendor_modules)
+         | flatten | unique }}
 
 - name: Install driverctl for address-based driver binding
   ansible.builtin.apt:
@@ -139,5 +142,6 @@
       Check BIOS virtualisation settings and `dmesg | grep -iE 'DMAR|IOMMU|vfio'`.
   vars:
     pve_passthrough_bound_drivers: >-
-      {{ pve_passthrough_drivers.results | map(attribute='stat.lnk_target', default='none') | map('basename') | list }}
+      {{ pve_passthrough_drivers.results
+         | map(attribute='stat.lnk_target', default='none') | map('basename') | list }}
   when: pve_passthrough_reboot

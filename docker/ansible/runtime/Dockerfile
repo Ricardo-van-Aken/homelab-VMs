@@ -20,7 +20,7 @@ ENV PIP_DISABLE_PIP_VERSION_CHECK=1 \
     # instead of silently pulling in a compiler at build time.
     PIP_ONLY_BINARY=:all:
 
-COPY docker/runtime/requirements.txt /tmp/requirements.txt
+COPY docker/ansible/runtime/requirements.txt /tmp/requirements.txt
 
 # The venv is created without pip and populated by the image's own pip via
 # --python, so no installer ever lands in a shipped image. --no-compile
@@ -30,7 +30,7 @@ RUN python -m venv --without-pip /opt/venv \
     && pip --python /opt/venv/bin/python install --no-compile -r /tmp/requirements.txt
 
 # Galaxy roles and collections.
-COPY requirements.yml /tmp/requirements.yml
+COPY ansible/requirements.yml /tmp/requirements.yml
 # git: roles are pinned to commits and fetched from their repositories
 RUN apk add --no-cache git \
     && /opt/venv/bin/ansible-galaxy role install -r /tmp/requirements.yml -p /opt/venv/share/ansible/roles \
@@ -41,7 +41,7 @@ RUN apk add --no-cache git \
 # ---------------------------------------------------------------------------
 FROM builder AS builder-molecule
 
-COPY docker/runtime/requirements-molecule.txt /tmp/requirements-molecule.txt
+COPY docker/ansible/runtime/requirements-molecule.txt /tmp/requirements-molecule.txt
 
 RUN pip --python /opt/venv/bin/python install --no-compile -r /tmp/requirements-molecule.txt
 

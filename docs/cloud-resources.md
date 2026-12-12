@@ -10,7 +10,7 @@ another.
 |---|---|
 | `stacks/dns` | the domain's Domain Name System (DNS) zone at Hetzner, taken over as it is, and the records kept by hand |
 | `stacks/ssh-keys` | your public SSH keys at Hetzner, which it puts on a new server; a key can be there only once, so every stack that rents a server looks them up here |
-| `stacks/minecraft` | the bucket for the Minecraft backups, and two servers, each with its firewall and its name under the domain: the relay and the standby ([Minecraft](minecraft.md)) |
+| `stacks/minecraft` | the bucket for the Minecraft backups, and two servers, each with its firewall and its name under the domain: the relay and the standby ([Minecraft](services/minecraft.md)) |
 
 ## Before the first run
 
@@ -46,10 +46,13 @@ tofu -chdir=terraform/stacks/dns init
 tofu -chdir=terraform/stacks/dns plan
 ```
 
-Read the plan before going on: it must destroy nothing. Records that are
-in no stack are left alone. A zone or record that exists already is taken
-over, not created: add an `import` block for it, with the zone's name or
-`<zone>/<record>/<type>` as its `id`, and remove the block after the apply.
+> [!WARNING]
+> Read the plan before going on: it must destroy nothing.
+
+Records that are in no stack are left alone. A zone or record that exists
+already is taken over, not created: add an `import` block for it, with the
+zone's name or `<zone>/<record>/<type>` as its `id`, and remove the block
+after the apply.
 
 ```hcl
 import {
@@ -62,19 +65,26 @@ import {
 tofu -chdir=terraform/stacks/dns apply
 ```
 
-The `ssh-keys` and `minecraft` stacks are run the same way, in that order. In its `terraform.tfvars`, set
-`backup_bucket`, and `relay_server` and `standby_server` to say which of
-the two servers exist; both at once is fine. It prints the
-`backup_repository` to put in `minecraft_backup_repository`.
+The `ssh-keys` and `minecraft` stacks are run the same way, in that order:
+a stack that rents a server needs the keys first.
 
-A server's firewall exists only while the server does. An empty
-`backup_bucket` means no bucket. Apply the `ssh-keys` stack before a stack
-that rents a server.
+The `minecraft` stack's `terraform.tfvars`:
+
+| Setting | Means |
+|---|---|
+| `backup_bucket` | the bucket's name. Empty: no bucket |
+| `relay_server` | `true`: the relay exists |
+| `standby_server` | `true`: the standby exists. Both at once is fine |
+
+It prints the `backup_repository` to put in `minecraft_backup_repository`.
+A server's firewall exists only while the server does.
 
 ## Remove a bucket
 
-OpenTofu never empties or removes a bucket, so this is done by hand, and
-it destroys every backup in it:
+OpenTofu never empties or removes a bucket, so this is done by hand.
+
+> [!CAUTION]
+> This destroys every backup in the bucket.
 
 1. Make OpenTofu forget the bucket; `tofu state list` shows its address:
 
@@ -88,9 +98,12 @@ it destroys every backup in it:
 ## Keep the state
 
 Each stack keeps what it made in a `terraform.tfstate` file next to its
-code, out of git. Keep those files, and keep them to yourself: without
-one, OpenTofu no longer knows what is its own, and it holds your domain
-and home address in plain text.
+code, out of git.
+
+> [!IMPORTANT]
+> Keep those files, and keep them to yourself. Without one, OpenTofu no
+> longer knows what is its own, and it holds your domain and home address
+> in plain text.
 
 ## Add something
 

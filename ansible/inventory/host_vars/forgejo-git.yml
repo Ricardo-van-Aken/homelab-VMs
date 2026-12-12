@@ -2,18 +2,19 @@
 # Facts about this machine. Service settings live in group_vars/<service>.yml.
 ansible_host: 10.0.1.110
 
-# The VM as the Proxmox host builds it.
-# Its VMID is the 8 bits of its IP on our LAN (= ansible_host: 110). There
+# The container as the Proxmox host builds it.
+# Its number is the 8 bits of its IP on our LAN (= ansible_host: 110). There
 # is no hard requirement to do this, it is just personal preference.
-pve_vm:
+pve_ct:
   cores: 2
   memory: 1280  # Forgejo holds about 350 MB, the agent (role alloy) about 270 MB
-  balloon: 1280  # equal to memory: Proxmox never takes memory back from this VM
-  # Host dataset (pve_storage on srv1) mounted with virtiofs; forgejo_data_dir
-  # in group_vars/forgejo/main.yml points at it.
+  docker: true
+  # Host dataset (pve_storage on srv1); forgejo_data_dir in
+  # group_vars/forgejo/main.yml points at it.
   shares:
     - dataset: forgejo
       path: /srv/forgejo
+      owner: 2001  # forgejo_uid
   firewall:
     in:
       - proto: tcp

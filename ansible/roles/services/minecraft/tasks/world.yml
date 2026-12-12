@@ -1,0 +1,49 @@
+---
+# Once per world: after that the border belongs to the running server, and
+# a change made there is kept. Each dimension has a border of its own.
+- name: Look whether the world was given its border
+  ansible.builtin.stat:
+    path: "{{ minecraft_dir }}/{{ minecraft_world }}.border"
+  register: minecraft_border_file
+
+- name: Give a new world its border
+  ansible.builtin.command: >-
+    docker exec minecraft rcon-cli execute in minecraft:{{ item }} run
+    worldborder set
+    {{ minecraft_dimension_radius[item] | default(minecraft_world_radius) | int * 2 }}
+  loop:
+    - overworld
+    - the_nether
+    - the_end
+  register: minecraft_border
+  changed_when: true
+  failed_when: minecraft_border.rc != 0 or minecraft_border.stdout is not search('world border')
+  when:
+    - minecraft_dimension_radius[item] | default(minecraft_world_radius) | int > 0
+    - not minecraft_border_file.stat.exists
+    # A loaded world brings the border it had.
+    - minecraft_backup_loaded is not defined or minecraft_backup_loaded is skipped
+
+- name: Give a new world its game rules
+  ansible.builtin.command: >-
+    docker exec minecraft rcon-cli gamerule {{ item.key }} {{ item.value }}
+  loop: "{{ minecraft_gamerules | dict2items }}"
+  register: minecraft_gamerule
+  changed_when: true
+  failed_when: minecraft_gamerule.rc != 0 or minecraft_gamerule.stdout is not search('now set to')
+  when:
+    - not minecraft_border_file.stat.exists
+    # A loaded world brings the rules it had.
+    - minecraft_backup_loaded is not defined or minecraft_backup_loaded is skipped
+
+- name: Remember the world was given its border and game rules
+  ansible.builtin.copy:
+    content: "{{ minecraft_world_radius }}\n"
+    dest: "{{ minecraft_dir }}/{{ minecraft_world }}.border"
+    owner: root
+    group: root
+    mode: "0644"
+    force: false
+  when: >-
+    minecraft_world_radius | int > 0 or minecraft_gamerules | length > 0
+    or minecraft_dimension_radius.values() | map('int') | select('gt', 0) | list | length > 0

@@ -75,7 +75,7 @@
 
 - name: Manage each VM on this node
   ansible.builtin.include_tasks: vm.yml
-  loop: "{{ groups['vms'] }}"
+  loop: "{{ pve_vms_selected }}"
   loop_control:
     loop_var: pve_vms_name
   vars:
@@ -115,10 +115,10 @@
     pve_vms_leaving: >-
       {%- set out = [] -%}
       {%- for vm in pve_vms_strangers.results -%}
-      {%- if vm.stdout is search(tagged, multiline=true)
-             and vm.stdout is not search('^template: 1', multiline=true) -%}
-      {%- set _ = out.append(vm.item) -%}
-      {%- endif -%}
+        {%- if vm.stdout is search(tagged, multiline=true)
+               and vm.stdout is not search('^template: 1', multiline=true) -%}
+          {%- set _ = out.append(vm.item) -%}
+        {%- endif -%}
       {%- endfor -%}
       {{ out }}
 

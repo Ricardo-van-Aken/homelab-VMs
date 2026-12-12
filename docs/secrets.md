@@ -3,8 +3,11 @@
 Every secret is in a file ending in `.sops.yaml` or `.sops.json`, encrypted
 with [SOPS](https://github.com/getsops/sops). Ansible decrypts them on its
 own, and OpenTofu ([cloud resources](cloud-resources.md)) reads the same
-files. The ones in the repository are encrypted for my key: you cannot read
-them, so delete them and make your own.
+files.
+
+> [!IMPORTANT]
+> The ones in the repository are encrypted for my key: you cannot read
+> them, so delete them and make your own.
 
 ## Make a key
 
@@ -29,8 +32,9 @@ passphrase and keeps the key in memory only:
 export SOPS_AGE_KEY=$(age -d ~/.config/sops/age/key.age | grep AGE-SECRET-KEY)
 ```
 
-A run that says it failed to get the data key means the key is not
-unlocked in that terminal.
+> [!TIP]
+> A run that says it failed to get the data key means the key is not
+> unlocked in that terminal.
 
 ## Write the files
 
@@ -51,6 +55,7 @@ The `main.yml` next to each file says what every value is, under a
 | `group_vars/pihole/secrets.sops.yaml` | `pihole_web_password` |
 | `group_vars/wireguard/secrets.sops.yaml` | `wireguard_admin_password` |
 | `group_vars/forgejo/secrets.sops.yaml` | `forgejo_admin_email`, `forgejo_admin_password`, `forgejo_users` |
+| `group_vars/mirror/secrets.sops.yaml` | `forgejo_admin_email`, `forgejo_admin_password`, of the public mirror |
 | `group_vars/jellyfin/secrets.sops.yaml` | `jellyfin_admin_password`, `jellyfin_users` |
 | `group_vars/samba/secrets.sops.yaml` | `samba_password` |
 | `group_vars/grafana/secrets.sops.yaml` | `grafana_admin_password` |
@@ -62,3 +67,31 @@ The `main.yml` next to each file says what every value is, under a
 
 Only OpenTofu needs `terraform/secrets/credentials.sops.yaml`; the
 `.example.yaml` beside it shows what goes in.
+
+## Optional: an SSH key kept in the repository
+
+If you don't have an SSH key for your homelab yet, make one and put its public
+key (`~/.ssh/homelab_ed25519.pub`) in `ssh_keys_authorized`:
+
+```sh
+ssh-keygen -t ed25519 -C "homelab" -f ~/.ssh/homelab_ed25519
+```
+
+```sh
+ssh-add ~/.ssh/homelab_ed25519
+```
+
+`ansible/homelab_ed25519.sops.json` is my own SSH private key, encrypted with
+SOPS so I can share it between my computers. You cannot decrypt it,
+and Ansible never reads it, so delete it. To share yours between your own
+computers the same way, encrypt it, from `ansible/`:
+
+```sh
+sops encrypt --input-type binary --output-type json --output homelab_ed25519.sops.json ~/.ssh/homelab_ed25519
+```
+
+On another computer, restore it with:
+
+```sh
+(umask 077; sops decrypt --output-type binary --output ~/.ssh/homelab_ed25519 homelab_ed25519.sops.json)
+```

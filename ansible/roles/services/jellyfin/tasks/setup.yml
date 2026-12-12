@@ -120,7 +120,9 @@
     owner: "{{ jellyfin_user }}"
     group: "{{ jellyfin_user }}"
     mode: "0755"
-  loop: "{{ jellyfin_libraries | map(attribute='paths') | flatten | select('match', '^/media/') | list }}"
+  loop: >-
+    {{ jellyfin_libraries | map(attribute='paths') | flatten
+       | select('match', '^/media/') | list }}
 
 - name: Read the libraries
   ansible.builtin.uri:
@@ -157,7 +159,9 @@
     headers:
       Authorization: "{{ jellyfin_auth }}"
     status_code: 204
-  loop: "{{ jellyfin_folders.json | map(attribute='Name') | difference(jellyfin_libraries | map(attribute='name')) }}"
+  loop: >-
+    {{ jellyfin_folders.json | map(attribute='Name')
+       | difference(jellyfin_libraries | map(attribute='name')) }}
   changed_when: true
   register: jellyfin_removed
 
@@ -167,21 +171,21 @@
     jellyfin_paths_add: >-
       {%- set out = [] -%}
       {%- for lib in jellyfin_libraries -%}
-      {%- for folder in jellyfin_folders.json if folder.Name == lib.name -%}
-      {%- for path in lib.paths if path not in folder.Locations -%}
-      {%- set _ = out.append({'name': lib.name, 'path': path}) -%}
-      {%- endfor -%}
-      {%- endfor -%}
+        {%- for folder in jellyfin_folders.json if folder.Name == lib.name -%}
+          {%- for path in lib.paths if path not in folder.Locations -%}
+            {%- set _ = out.append({'name': lib.name, 'path': path}) -%}
+          {%- endfor -%}
+        {%- endfor -%}
       {%- endfor -%}
       {{ out }}
     jellyfin_paths_remove: >-
       {%- set out = [] -%}
       {%- for lib in jellyfin_libraries -%}
-      {%- for folder in jellyfin_folders.json if folder.Name == lib.name -%}
-      {%- for path in folder.Locations if path not in lib.paths -%}
-      {%- set _ = out.append({'name': lib.name, 'path': path}) -%}
-      {%- endfor -%}
-      {%- endfor -%}
+        {%- for folder in jellyfin_folders.json if folder.Name == lib.name -%}
+          {%- for path in folder.Locations if path not in lib.paths -%}
+            {%- set _ = out.append({'name': lib.name, 'path': path}) -%}
+          {%- endfor -%}
+        {%- endfor -%}
       {%- endfor -%}
       {{ out }}
 

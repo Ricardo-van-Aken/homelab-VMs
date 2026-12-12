@@ -9,7 +9,7 @@ on:
         required: true
         type: string
       dockerfile:
-        description: Path to the Dockerfile, e.g. docker/analysis/Dockerfile
+        description: Path to the Dockerfile, e.g. docker/ansible/analysis/Dockerfile
         required: true
         type: string
       hash_paths:

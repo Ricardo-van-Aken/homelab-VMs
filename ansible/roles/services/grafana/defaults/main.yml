@@ -21,19 +21,20 @@ grafana_user: grafana
 grafana_uid: 2004
 
 # The machines that are watched. Each runs the agent (role alloy), which
-# offers its metrics and sends its logs.
-#   - name: recipes        # the name the machine has in Grafana
-#     address: 10.0.1.130  # where Prometheus reads the agent
-#     port: 9100
-#     vmid: 130            # optional: its number on the Proxmox host, which
-#                          # reports its VMs by number
-#     also:                # optional: a program's own metrics page, at the
-#       - job: minecraft   # same address; one Prometheus job for each kind
-#         port: 9102
-#         interval: 15m    # optional: how often it is read (30s)
-#         limit: 200000    # optional: the series one reading may hold
-#                          # (grafana_metrics_limit)
+# offers its metrics and sends its logs. An entry's keys are listed in
+# docs/services/monitoring.md.
 grafana_machines: []
+
+# The Proxmox hosts whose state is read through their API: which VMs and
+# containers run, what they are given, and how full the storage is. An
+# entry's keys are listed in docs/services/monitoring.md. Empty: the
+# exporter is not installed.
+grafana_proxmox: []
+grafana_pve_exporter_image: >-
+  prompve/prometheus-pve-exporter:3.12.0@sha256:e49466559449074596e762dd09c9a76c9be9b6a1ffacf7bc8ceb827169cb180e
+# The API user and token the exporter logs in with (role pve_metrics).
+grafana_proxmox_user: prometheus@pve
+grafana_proxmox_token: exporter
 
 # The token of each machine with an agent, by the machine's name; its agent
 # sends the same one with its logs (alloy_token). Required for each of those

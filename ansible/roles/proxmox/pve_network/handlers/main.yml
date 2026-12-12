@@ -1,5 +1,6 @@
 ---
-# ifreload brings up new bridges and leaves the rest as they are.
+# ifreload brings up new bridges, takes down the ones whose file is gone and
+# leaves the rest as they are.
 - name: Bring up the bridges
   ansible.builtin.command: ifreload -a
   changed_when: true
