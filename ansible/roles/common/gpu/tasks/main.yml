@@ -6,9 +6,12 @@
 
 - name: Resolve package sets for the host's GPUs
   ansible.builtin.set_fact:
-    gpu_packages: "{{ gpu_vendors | map('extract', gpu_vendor_packages, 'packages') | flatten | unique }}"
-    gpu_firmware_packages: "{{ gpu_vendors | map('extract', gpu_vendor_packages, 'firmware') | flatten | unique }}"
-    gpu_packages_i386: "{{ gpu_vendors | map('extract', gpu_vendor_packages, 'i386') | flatten | unique }}"
+    gpu_packages: >-
+      {{ gpu_vendors | map('extract', gpu_vendor_packages, 'packages') | flatten | unique }}
+    gpu_firmware_packages: >-
+      {{ gpu_vendors | map('extract', gpu_vendor_packages, 'firmware') | flatten | unique }}
+    gpu_packages_i386: >-
+      {{ gpu_vendors | map('extract', gpu_vendor_packages, 'i386') | flatten | unique }}
     gpu_nvidia: "{{ 'nvidia' in gpu_vendors }}"
     # amd and intel expose the card through the DRM subsystem as /dev/dri
     gpu_expects_dri: "{{ gpu_vendors | intersect(['amd', 'intel']) | length > 0 }}"

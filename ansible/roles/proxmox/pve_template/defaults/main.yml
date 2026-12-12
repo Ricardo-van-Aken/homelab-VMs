@@ -6,6 +6,8 @@ pve_template_bridge: vmbr0
 pve_template_disk_size: 20G
 pve_template_memory: 2048
 pve_template_cores: 2
+# The tag of what Ansible made on the host.
+pve_template_tag: ansible-managed
 # Public keys cloud-init installs for the `ubuntu` user on every clone.
 pve_template_ssh_keys: []
 

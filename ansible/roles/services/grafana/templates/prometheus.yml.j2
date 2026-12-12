@@ -44,6 +44,19 @@ scrape_configs:
 {% endfor %}
 {% endif %}
 {% endfor %}
+{% if grafana_proxmox %}
+  # The exporter in this stack asks each Proxmox host's API.
+  - job_name: proxmox
+    metrics_path: /pve
+    static_configs:
+{% for host in grafana_proxmox %}
+      - targets: ["pve-exporter:9221"]
+        labels:
+          instance: {{ host.name }}
+          __param_target: {{ host.address }}
+          __param_module: {{ host.name }}
+{% endfor %}
+{% endif %}
 {# A program's own metrics page: one job for each kind of program. #}
 {% for job in extra | map(attribute='also') | flatten | map(attribute='job') | unique %}
 {% set first = extra | map(attribute='also') | flatten | selectattr('job', 'equalto', job) | first %}

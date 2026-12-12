@@ -44,9 +44,8 @@ jobs:
       packages: write
     with:
       image: ansible-analysis
-      context: ansible
-      dockerfile: ansible/docker/analysis/Dockerfile
-      hash_paths: ansible/docker/analysis ansible/requirements.yml
+      dockerfile: docker/ansible/analysis/Dockerfile
+      hash_paths: docker/ansible/analysis ansible/requirements.yml
 
   lint:
     needs: [files, image]

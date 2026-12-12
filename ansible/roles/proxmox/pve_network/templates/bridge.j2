@@ -1,4 +1,6 @@
 # {{ ansible_managed }}
+# ansible-managed: role pve_network removes this bridge once it is no longer
+# in pve_network_isolated_bridges.
 auto {{ item }}
 iface {{ item }} inet manual
 	bridge-ports none

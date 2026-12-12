@@ -25,6 +25,9 @@ table inet egress {
 		iifname "{{ egress_lan_interface }}" ip saddr {{ egress_monitoring }} tcp dport {{ port }} dnat ip to {{ egress_isolated.vm }}:{{ vm_port }}
 {% endfor %}
 {% endif %}
+{% for rule in egress_lan_inbound %}
+		iifname "{{ egress_lan_interface }}" ip saddr {{ rule.from }} {{ rule.proto }} dport { {{ rule.port }} } dnat ip to {{ egress_isolated.vm }}
+{% endfor %}
 	}
 
 	# The isolated network may only leave through the tunnel, and only the
@@ -49,6 +52,10 @@ table inet egress {
 		# The monitoring machine, and nothing else on the LAN, reads the VM's metrics.
 		iifname "{{ egress_lan_interface }}" oifname "{{ egress_isolated_interface }}" ip saddr {{ egress_monitoring }} ip daddr {{ egress_isolated.vm }} tcp dport { {{ egress_monitoring_ports | sort | join(', ') }} } accept
 {% endif %}
+{% for rule in egress_lan_inbound %}
+		# One machine on the LAN, and nothing else there, reaches this port of the VM.
+		iifname "{{ egress_lan_interface }}" oifname "{{ egress_isolated_interface }}" ip saddr {{ rule.from }} ip daddr {{ egress_isolated.vm }} {{ rule.proto }} dport { {{ rule.port }} } accept
+{% endfor %}
 {% for rule in egress_inbound %}
 		iifname "{{ egress_vpn_interface }}" oifname "{{ egress_isolated_interface }}" ip daddr {{ egress_isolated.vm }} {{ rule.proto }} dport { {{ rule.port }} } accept
 {% endfor %}

@@ -47,12 +47,13 @@ pve_storage_pools:
           recordsize: 1M
       - name: games  # Steam library, owned by the desktop user
         owner: 2002
-      # mode: what the service's role sets on its data directory in the VM.
+      # mode: what the service's role sets on its data directory. These two
+      # are a container's: a user there is its number plus 100000 here.
       - name: forgejo  # repositories and database
-        owner: 2001
+        owner: 102001  # forgejo_uid in forgejo-git
         mode: "0750"
       - name: mealie  # recipes, images and database
-        owner: 2003
+        owner: 102003  # mealie_uid in recipes
         mode: "0750"
       - name: vms  # extra VM disks (pve_vm.disks), each VM's own, not shared
         share: false

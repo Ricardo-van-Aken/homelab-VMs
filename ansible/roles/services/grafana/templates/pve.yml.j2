@@ -1,0 +1,9 @@
+# {{ ansible_managed }}
+# One section per Proxmox host; Prometheus names the section it wants.
+{% for host in grafana_proxmox %}
+{{ host.name }}:
+  user: {{ grafana_proxmox_user | to_json }}
+  token_name: {{ grafana_proxmox_token | to_json }}
+  token_value: {{ (host.token | default(read[host.name])) | to_json }}
+  verify_ssl: {{ host.verify_tls | default(true) | bool | to_json }}
+{% endfor %}

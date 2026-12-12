@@ -1,0 +1,45 @@
+---
+# The public copy of chosen repositories: a second Forgejo, on a machine of
+# its own. The LAN's Forgejo pushes to it; it never reaches the LAN.
+forgejo_domain: "mirror.{{ homelab_domain }}"
+
+# Plain HTTP on the machine, so the token that may change the domain's DNS
+# records is not on it. What reaches it from the internet adds HTTPS.
+caddy_https: false
+
+# Only the LAN's Forgejo signs in, uses the API and pushes; a visitor reads
+# and clones.
+forgejo_trusted_addresses: ["{{ hostvars['forgejo-git'].ansible_host }}"]
+
+# Everything a place to read code does not need is off.
+forgejo_extra_env:
+  FORGEJO__server__DISABLE_SSH: "true"
+  # A repository that is pushed for the first time is made, and public.
+  FORGEJO__repository__ENABLE_PUSH_CREATE_USER: "true"
+  FORGEJO__repository__ENABLE_PUSH_CREATE_ORG: "true"
+  FORGEJO__repository__DEFAULT_PUSH_CREATE_PRIVATE: "false"
+  FORGEJO__repository__DISABLED_REPO_UNITS: >-
+    repo.issues,repo.ext_issues,repo.pulls,repo.wiki,repo.ext_wiki,repo.projects,repo.packages,repo.actions
+  FORGEJO__repository__DISABLE_MIGRATIONS: "true"
+  FORGEJO__api__ENABLE_SWAGGER: "false"
+  FORGEJO__openid__ENABLE_OPENID_SIGNIN: "false"
+  FORGEJO__openid__ENABLE_OPENID_SIGNUP: "false"
+  FORGEJO__oauth2__ENABLED: "false"
+  FORGEJO__packages__ENABLED: "false"
+  FORGEJO__actions__ENABLED: "false"
+  FORGEJO__mirror__ENABLED: "false"
+  FORGEJO__attachment__ENABLED: "false"
+  FORGEJO__service_0X2E_explore__DISABLE_USERS_PAGE: "true"
+  FORGEJO__other__SHOW_FOOTER_VERSION: "false"
+
+# Organisations repositories can be pushed into, beside the admin's own.
+# TODO: name yours, public so visitors see it.
+# forgejo_organisations:
+#   - name: <string>
+#     visibility: public
+
+# The admin account, which also receives what is pushed.
+# SECRET: in secrets.sops.yaml.
+# TODO: write both with `sops edit`; without them the role makes no account.
+# forgejo_admin_email: <email address>
+# forgejo_admin_password: <string, 8 characters or more>

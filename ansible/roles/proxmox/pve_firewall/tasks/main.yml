@@ -59,17 +59,25 @@
         {%- set name = (hostvars[vm].ansible_host | split('.') | last) ~ '.fw' -%}
         {%- set _ = files.append({'src': name, 'dest': '/etc/pve/firewall/' ~ name}) -%}
       {%- endfor -%}
-      {%- set _ = files.append({'src': 'host.fw', 'dest': '/etc/pve/nodes/' ~ inventory_hostname ~ '/host.fw'}) -%}
-      {%- set _ = files.append({'src': 'cluster.fw', 'dest': '/etc/pve/firewall/cluster.fw'}) -%}
+      {%- set _ = files.append({
+            'src': 'host.fw',
+            'dest': '/etc/pve/nodes/' ~ inventory_hostname ~ '/host.fw',
+          }) -%}
+      {%- set _ = files.append({
+            'src': 'cluster.fw',
+            'dest': '/etc/pve/firewall/cluster.fw',
+          }) -%}
       {{ files }}
 
 # /etc/pve is the cluster file system; it takes a plain copy but no owner or
 # mode, so files are compared and copied rather than templated there.
 - name: Install the firewall rules
+  vars:
+    staged: "{{ pve_firewall_staging_dir }}/{{ item.src }}"
   ansible.builtin.shell:
     cmd: >-
-      cmp -s {{ (pve_firewall_staging_dir ~ '/' ~ item.src) | quote }} {{ item.dest | quote }}
-      || { cp {{ (pve_firewall_staging_dir ~ '/' ~ item.src) | quote }} {{ item.dest | quote }} && echo copied; }
+      cmp -s {{ staged | quote }} {{ item.dest | quote }}
+      || { cp {{ staged | quote }} {{ item.dest | quote }} && echo copied; }
   register: pve_firewall_install
   changed_when: "'copied' in pve_firewall_install.stdout"
   loop: "{{ pve_firewall_files }}"
@@ -77,9 +85,13 @@
     label: "{{ item.dest }}"
 
 # Reads and compiles every rule file; a rule it cannot parse is reported on
-# stderr and skipped, so any stderr counts as a failure here.
+# stderr and skipped, so stderr counts as a failure here. Not its two lines
+# about waiting for Proxmox's own firewall run to finish.
 - name: Check the rules compile
   ansible.builtin.command: pve-firewall compile
   register: pve_firewall_compile
   changed_when: false
-  failed_when: pve_firewall_compile.rc != 0 or pve_firewall_compile.stderr | length > 0
+  failed_when: >-
+    pve_firewall_compile.rc != 0
+    or pve_firewall_compile.stderr_lines
+       | reject('match', '^(trying to acquire lock[.]{3}| OK)$') | list | length > 0

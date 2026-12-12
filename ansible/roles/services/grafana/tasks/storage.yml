@@ -1,0 +1,71 @@
+---
+- name: Put the data on its own disk
+  when: grafana_data_device | length > 0
+  block:
+    - name: Look for the data disk
+      ansible.builtin.stat:
+        path: "{{ grafana_data_device }}"
+      register: grafana_data_disk
+
+    - name: Check the data disk is there
+      ansible.builtin.assert:
+        that: grafana_data_disk.stat.exists
+        fail_msg: >-
+          {{ grafana_data_device }} does not exist; does the VM have the
+          disk (pve_vm.disks), and has it been restarted since it got it?
+
+    # Only an empty disk is formatted; one with a filesystem is left as it is.
+    - name: Format the data disk
+      community.general.filesystem:
+        dev: "{{ grafana_data_device }}"
+        fstype: ext4
+
+    - name: Mount the data disk
+      ansible.posix.mount:
+        path: "{{ grafana_data_dir }}"
+        src: "{{ grafana_data_device }}"
+        fstype: ext4
+        opts: defaults,noatime
+        state: mounted
+
+- name: Create Grafana service group
+  ansible.builtin.group:
+    name: "{{ grafana_user }}"
+    gid: "{{ grafana_uid }}"
+    system: true
+
+- name: Create Grafana service account
+  ansible.builtin.user:
+    name: "{{ grafana_user }}"
+    uid: "{{ grafana_uid }}"
+    group: "{{ grafana_user }}"
+    system: true
+    shell: /usr/sbin/nologin
+    create_home: false
+
+- name: Create stacks directory
+  ansible.builtin.file:
+    path: "{{ grafana_dir | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Create Grafana directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ grafana_user }}"
+    group: "{{ grafana_user }}"
+    mode: "0750"
+  loop:
+    - "{{ grafana_dir }}"
+    - "{{ grafana_data_dir }}"
+    - "{{ grafana_data_dir }}/prometheus"
+    - "{{ grafana_data_dir }}/loki"
+    - "{{ grafana_data_dir }}/grafana"
+    - "{{ grafana_dir }}/provisioning"
+    - "{{ grafana_dir }}/provisioning/datasources"
+    - "{{ grafana_dir }}/provisioning/dashboards"
+    - "{{ grafana_dir }}/dashboards"
+    - "{{ grafana_dir }}/rules"

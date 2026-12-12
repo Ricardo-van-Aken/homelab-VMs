@@ -11,11 +11,17 @@
 # which is the protection wanted here. Wipe such disks deliberately first.
 - name: Create pool {{ pve_storage_pool.name }}
   vars:
-    properties: "{{ pve_storage_root_properties | combine(pve_storage_pool.properties | default({})) }}"
+    properties: >-
+      {{ pve_storage_root_properties
+         | combine(pve_storage_pool.properties | default({})) }}
   ansible.builtin.command: >-
     zpool create
-    {% for key, value in pve_storage_pool_options.items() %}-o {{ key }}={{ value }} {% endfor %}
-    {% for key, value in properties.items() %}-O {{ key }}={{ value }} {% endfor %}
+    {% for key, value in pve_storage_pool_options.items() %}
+    -o {{ key }}={{ value }}
+    {% endfor %}
+    {% for key, value in properties.items() %}
+    -O {{ key }}={{ value }}
+    {% endfor %}
     {{ pve_storage_pool.name }} {{ pve_storage_pool.layout | default('') }}
     {{ pve_storage_pool.disks | join(' ') }}
   when: pve_storage_pool.name not in pve_storage_zpools.stdout_lines
@@ -24,7 +30,9 @@
 - name: Create datasets of {{ pve_storage_pool.name }}
   ansible.builtin.command: >-
     zfs create
-    {% for key, value in (item.properties | default({})).items() %}-o {{ key }}={{ value }} {% endfor %}
+    {% for key, value in (item.properties | default({})).items() %}
+    -o {{ key }}={{ value }}
+    {% endfor %}
     {{ pve_storage_pool.name }}/{{ item.name }}
   loop: "{{ pve_storage_pool.datasets | default([]) }}"
   loop_control:
@@ -35,19 +43,49 @@
 # Properties are read back and only set when they differ, so a converged
 # pool reports no change.
 - name: Read properties of {{ pve_storage_pool.name }}
+  vars:
+    properties: >-
+      {{ pve_storage_root_properties
+         | combine(pve_storage_pool.properties | default({})) }}
   ansible.builtin.command: >-
     zfs get -H -o name,property,value
-    {{ (pve_storage_root_properties | combine(pve_storage_pool.properties | default({}))).keys() | join(',') }}
+    {{ properties.keys() | join(',') }}
     {{ pve_storage_pool.name }}
   register: pve_storage_current
   changed_when: false
 
 - name: Set properties of {{ pve_storage_pool.name }}
+  vars:
+    properties: >-
+      {{ pve_storage_root_properties
+         | combine(pve_storage_pool.properties | default({})) }}
+    current: "{{ pve_storage_pool.name }}\t{{ item.key }}\t{{ item.value }}"
   ansible.builtin.command: zfs set {{ item.key }}={{ item.value }} {{ pve_storage_pool.name }}
-  loop: "{{ pve_storage_root_properties | combine(pve_storage_pool.properties | default({})) | dict2items }}"
+  loop: "{{ properties | dict2items }}"
   loop_control:
     label: "{{ item.key }}={{ item.value }}"
-  when: (pve_storage_pool.name ~ '\t' ~ item.key ~ '\t' ~ item.value) not in pve_storage_current.stdout_lines
+  when: current not in pve_storage_current.stdout_lines
+  changed_when: true
+
+# The mark of what Ansible made: a property of its own on the pool and on
+# each dataset. `-s local`: a VM's disk below a dataset inherits the
+# property, and is not what is meant.
+- name: List the pool and datasets of {{ pve_storage_pool.name }}
+  ansible.builtin.set_fact:
+    pve_storage_made: >-
+      {{ [pve_storage_pool.name]
+         + (pve_storage_pool.datasets | default([]) | map(attribute='name')
+            | map('regex_replace', '^', pve_storage_pool.name ~ '/') | list) }}
+
+- name: Read the marks on {{ pve_storage_pool.name }}
+  ansible.builtin.command: zfs get -H -o name -s local {{ pve_storage_mark }} {{ pve_storage_made | join(' ') }}
+  register: pve_storage_marked
+  changed_when: false
+
+- name: Mark the pool and datasets of {{ pve_storage_pool.name }}
+  ansible.builtin.command: zfs set {{ pve_storage_mark }}=yes {{ item }}
+  loop: "{{ pve_storage_made }}"
+  when: item not in pve_storage_marked.stdout_lines
   changed_when: true
 
 # virtiofs passes ids through unchanged, so the owner set here is the uid

@@ -10,7 +10,9 @@
       - relay_forwards | rejectattr('port', 'defined') | list | length == 0
       - relay_sites | reject('match', '^[A-Za-z0-9.-]+$') | list | length == 0
       - relay_sites | length == 0 or relay_acme_email | length > 0
-      - relay_sites | length == 0 or relay_forwards | selectattr('port', 'in', [80, 443]) | list | length == 0
+      - >-
+        relay_sites | length == 0
+        or relay_forwards | selectattr('port', 'in', [80, 443]) | list | length == 0
     fail_msg: >-
       set relay_address to this end's tunnel address with its prefix, and
       either relay_egress to the inventory name of the home end, or

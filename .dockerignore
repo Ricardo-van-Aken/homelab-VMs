@@ -1,0 +1,6 @@
+# Allowlist: the build context is the repository's root, but images may only
+# see the paths listed here. Keep this in sync with `hash_paths` in the
+# workflows so the image tag covers every file a build can read.
+*
+!docker/
+!ansible/requirements.yml

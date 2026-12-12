@@ -1,0 +1,47 @@
+---
+- name: Set up backups
+  when: minecraft_backup_repository | length > 0
+  block:
+    # The values go into a file between single quotes, taken as they are.
+    - name: Check the backup settings
+      ansible.builtin.assert:
+        that:
+          - item | length > 0
+          - item is not search("['\n]")
+        fail_msg: >-
+          minecraft_backup_repository is set, so minecraft_backup_region,
+          _access_key_id, _secret_access_key and _password must be set too,
+          without single quotes or line breaks.
+      loop:
+        - "{{ minecraft_backup_repository }}"
+        - "{{ minecraft_backup_region }}"
+        - "{{ minecraft_backup_access_key_id }}"
+        - "{{ minecraft_backup_secret_access_key }}"
+        - "{{ minecraft_backup_password }}"
+      no_log: true
+
+    - name: Write the backup secrets
+      ansible.builtin.template:
+        src: backup.env.j2
+        dest: "{{ minecraft_dir }}/backup.env"
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+
+    - name: Install the restore command
+      ansible.builtin.template:
+        src: minecraft-restore.j2
+        dest: /usr/local/bin/minecraft-restore
+        owner: root
+        group: root
+        mode: "0755"
+
+- name: Remove what backups leave behind when they are off
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "{{ minecraft_dir }}/backup.env"
+    - /usr/local/bin/minecraft-restore
+  when: minecraft_backup_repository | length == 0

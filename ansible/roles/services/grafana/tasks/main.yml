@@ -4,76 +4,8 @@
     that: grafana_admin_password | length >= 8
     fail_msg: grafana_admin_password is empty or shorter than 8 characters; put it in the group's secrets.sops.yaml.
 
-- name: Put the data on its own disk
-  when: grafana_data_device | length > 0
-  block:
-    - name: Look for the data disk
-      ansible.builtin.stat:
-        path: "{{ grafana_data_device }}"
-      register: grafana_data_disk
-
-    - name: Check the data disk is there
-      ansible.builtin.assert:
-        that: grafana_data_disk.stat.exists
-        fail_msg: >-
-          {{ grafana_data_device }} does not exist; does the VM have the
-          disk (pve_vm.disks), and has it been restarted since it got it?
-
-    # Only an empty disk is formatted; one with a filesystem is left as it is.
-    - name: Format the data disk
-      community.general.filesystem:
-        dev: "{{ grafana_data_device }}"
-        fstype: ext4
-
-    - name: Mount the data disk
-      ansible.posix.mount:
-        path: "{{ grafana_data_dir }}"
-        src: "{{ grafana_data_device }}"
-        fstype: ext4
-        opts: defaults,noatime
-        state: mounted
-
-- name: Create Grafana service group
-  ansible.builtin.group:
-    name: "{{ grafana_user }}"
-    gid: "{{ grafana_uid }}"
-    system: true
-
-- name: Create Grafana service account
-  ansible.builtin.user:
-    name: "{{ grafana_user }}"
-    uid: "{{ grafana_uid }}"
-    group: "{{ grafana_user }}"
-    system: true
-    shell: /usr/sbin/nologin
-    create_home: false
-
-- name: Create stacks directory
-  ansible.builtin.file:
-    path: "{{ grafana_dir | dirname }}"
-    state: directory
-    owner: root
-    group: root
-    mode: "0755"
-
-- name: Create Grafana directories
-  ansible.builtin.file:
-    path: "{{ item }}"
-    state: directory
-    owner: "{{ grafana_user }}"
-    group: "{{ grafana_user }}"
-    mode: "0750"
-  loop:
-    - "{{ grafana_dir }}"
-    - "{{ grafana_data_dir }}"
-    - "{{ grafana_data_dir }}/prometheus"
-    - "{{ grafana_data_dir }}/loki"
-    - "{{ grafana_data_dir }}/grafana"
-    - "{{ grafana_dir }}/provisioning"
-    - "{{ grafana_dir }}/provisioning/datasources"
-    - "{{ grafana_dir }}/provisioning/dashboards"
-    - "{{ grafana_dir }}/dashboards"
-    - "{{ grafana_dir }}/rules"
+- name: Data disk, service account and directories
+  ansible.builtin.import_tasks: storage.yml
 
 - name: Check the machines that are watched
   vars:
@@ -85,13 +17,13 @@
       - item.address | default('') | length > 0
       - item.port | default(0) | int > 0
       - jobs | reject('match', '^[a-z0-9_]+$') | list | length == 0
-      - jobs | intersect(['node', 'processes', 'applications']) | length == 0
+      - jobs | intersect(['node', 'processes', 'applications', 'proxmox']) | length == 0
       - ports | select('<', 1) | list | length == 0
     fail_msg: >-
       every machine in grafana_machines needs a name of letters, digits and
       hyphens, an address and a port; every entry under also needs a port
       and a job of lower-case letters, digits and underscores, other than
-      node, processes and applications.
+      node, processes, applications and proxmox.
     quiet: true
   loop: "{{ grafana_machines }}"
   loop_control:
@@ -101,17 +33,23 @@
 - name: Check every machine has a token of its own
   vars:
     names: "{{ grafana_machines | map(attribute='name') | list }}"
-    tokens: "{{ grafana_tokens | dict2items | selectattr('key', 'in', names) | map(attribute='value') | list }}"
+    tokens: >-
+      {{ grafana_tokens | dict2items | selectattr('key', 'in', names)
+         | map(attribute='value') | list }}
+    missing: "{{ names | difference(grafana_tokens.keys()) }}"
   ansible.builtin.assert:
     that:
-      - names | difference(grafana_tokens.keys()) | length == 0
+      - missing | length == 0
       - tokens | unique | length == tokens | length
       - tokens | reject('match', '^[A-Za-z0-9._~+/=-]{32,}$') | list | length == 0
     fail_msg: >-
       grafana_tokens needs a token for each of these machines, no two the
       same, each 32 characters or more of letters, digits and . _ ~ + / = -
-      Without a token: {{ names | difference(grafana_tokens.keys()) | join(', ') | default('none', true) }}.
+      Without a token: {{ missing | join(', ') | default('none', true) }}.
     quiet: true
+
+- name: The exporter that reads the Proxmox hosts
+  ansible.builtin.import_tasks: proxmox.yml
 
 - name: Render the stores' configuration
   ansible.builtin.template:
@@ -126,61 +64,8 @@
     - provisioning/datasources/stores.yml
   notify: Restart the Grafana stack
 
-# How the dashboards were loaded before; both ways at once would fight over
-# the same dashboards.
-- name: Remove the earlier way of loading dashboards
-  ansible.builtin.file:
-    path: "{{ grafana_dir }}/provisioning/dashboards/files.yml"
-    state: absent
-  notify: Restart the Grafana stack
-
-- name: List the dashboards on this machine
-  ansible.builtin.find:
-    paths: "{{ grafana_dir }}/dashboards"
-    patterns: "*.json"
-    recurse: true
-  register: grafana_dashboards_present
-
-# A dashboard that was moved or removed in this role would stay behind, and
-# Grafana refuses two files with the same dashboard.
-- name: Remove the dashboards this role no longer has
-  vars:
-    kept: >-
-      {{ query('community.general.filetree', role_path ~ '/files/dashboards')
-         | selectattr('state', 'equalto', 'file') | map(attribute='path')
-         | map('regex_replace', '^', grafana_dir ~ '/dashboards/') | list }}
-  ansible.builtin.file:
-    path: "{{ item }}"
-    state: absent
-  loop: "{{ grafana_dashboards_present.files | map(attribute='path') | difference(kept) }}"
-
-- name: List the dashboard folders on this machine
-  ansible.builtin.find:
-    paths: "{{ grafana_dir }}/dashboards"
-    file_type: directory
-    recurse: true
-  register: grafana_folders_present
-
-# A directory is a folder in Grafana, also when it is empty.
-- name: Remove the dashboard folders this role no longer has
-  vars:
-    kept: >-
-      {{ query('community.general.filetree', role_path ~ '/files/dashboards')
-         | selectattr('state', 'equalto', 'directory') | map(attribute='path')
-         | map('regex_replace', '^', grafana_dir ~ '/dashboards/') | list }}
-  ansible.builtin.file:
-    path: "{{ item }}"
-    state: absent
-  loop: "{{ grafana_folders_present.files | map(attribute='path') | difference(kept) }}"
-
-- name: Copy the dashboards
-  ansible.builtin.copy:
-    src: dashboards/
-    dest: "{{ grafana_dir }}/dashboards/"
-    owner: root
-    group: "{{ grafana_user }}"
-    mode: "0640"
-    directory_mode: "0750"
+- name: Dashboard files, in line with this role's
+  ansible.builtin.import_tasks: dashboards.yml
 
 # Series Prometheus works out itself from the ones it reads.
 - name: Copy Prometheus's rules

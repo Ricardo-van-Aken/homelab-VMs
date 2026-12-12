@@ -17,53 +17,20 @@ pve_vms_tag: ansible-managed
 # false: VMs that left the inventory are kept.
 pve_vms_remove: true
 
+# The VMs and containers that --limit names. Empty without --limit, and
+# with one that names only the Proxmox host.
+pve_vms_limit: >-
+  {{ query('ansible.builtin.inventory_hostnames', ansible_limit)
+     | intersect(groups['vms'] + (groups['containers'] | default([])))
+     if ansible_limit | default('') | length > 0 else [] }}
+# The VMs this run sets up: the ones --limit names, or all of them when it
+# names no VM or container.
+pve_vms_selected: >-
+  {{ groups['vms'] | select('in', pve_vms_limit) if pve_vms_limit | length > 0
+     else groups['vms'] }}
+
 # Each VM is a host in the `vms` group with an ansible_host and a `pve_vm`
-# dict. Its VMID is the last octet of ansible_host (10.0.1.160 -> 160).
-#   pve_vm:
-#     node: srv1           # Proxmox host it runs on; default: the only one
-#     cores: 4
-#     memory: 8192         # MiB, the maximum
-#     balloon: 2048        # MiB the VM keeps at least; Proxmox may take the
-#                          # rest back when the host is short of memory.
-#                          # Equal to memory: nothing is taken back, and
-#                          # Proxmox shows what the guest really uses.
-#                          # 0: no balloon device, so Proxmox cannot see
-#                          # that. Left out: the VM's setting is not touched.
-#     affinity: performance  # host cores it runs on: performance or
-#                          # efficiency on a hybrid CPU, or numbers as
-#                          # in `qm set --affinity` (0-3,8); kept when removed
-#     bios: seabios        # or ovmf, which gets an EFI disk
-#     vga: serial0         # none when a passed-through GPU is the display
-#     nameservers:         # instead of pve_vms_nameservers
-#       - 1.1.1.1
-#     hostpci:             # PCI devices from pve_passthrough_devices, as
-#       - 0000:84:00,pcie=1,x-vga=1   # `qm set --hostpciN` takes them;
-#                          # the VM gets fixed memory, no balloon
-#     shares:              # host datasets (pve_storage) mounted with virtiofs;
-#       - dataset: movies  # the guest mounts the tag at path (role shares)
-#         path: /srv/media/movies
-#     restart_on_change: false  # changed settings on a running VM wait for
-#                          # its next start instead of a restart by this
-#                          # role; the run lists what is waiting
-#     networks:            # network cards, net0 first; default one card on
-#       - bridge: vmbr225  # pve_vms_bridge with ansible_host and the gateway
-#         address: 10.250.225.150
-#         prefix: 24       # default pve_vms_network_prefix
-#         gateway: 10.250.225.1  # optional
-#         forwards: true   # the VM routes other machines' traffic out of
-#                          # this card, so it may send from any address
-#     disks:             # extra virtual disks, scsi1 onwards; created once,
-#       - storage: tank-vms  # never resized or removed by this role
-#         size: 100        # GiB
-#     wait_for_ssh: false  # for a VM the Proxmox host cannot reach
-#     running: false       # kept, but switched off: shut down by this role
-#                          # and left out of every play (site.yml)
-#     onboot: false        # stays off when the Proxmox host starts
-#     start_order: 1       # started in this order when the host starts,
-#                          # before the VMs without one
-#     untrusted: true      # fewest channels to the host: fixed memory (no
-#                          # ballooning), no guest agent, no USB tablet; and
-#                          # no shares or hostpci, which are refused
+# dict. Its keys are listed in docs/services/proxmox-machines.md.
 # Defaults for the optional keys:
 pve_vms_defaults:
   cores: 2

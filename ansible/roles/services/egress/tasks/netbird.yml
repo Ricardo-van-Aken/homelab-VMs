@@ -1,0 +1,69 @@
+---
+- name: Set up NetBird
+  when: egress_netbird | bool
+  vars:
+    package: "netbird_{{ egress_netbird_version }}_linux_amd64.deb"
+  block:
+    - name: Download NetBird
+      ansible.builtin.get_url:
+        url: "https://github.com/netbirdio/netbird/releases/download/v{{ egress_netbird_version }}/{{ package }}"
+        dest: "/var/cache/{{ package }}"
+        checksum: "{{ egress_netbird_checksum }}"
+        owner: root
+        group: root
+        mode: "0644"
+
+    # The package installs and starts NetBird's service.
+    - name: Install NetBird
+      ansible.builtin.apt:
+        deb: "/var/cache/{{ package }}"
+
+    - name: Look whether this machine has joined the network
+      ansible.builtin.command: netbird status
+      register: egress_netbird_status
+      changed_when: false
+      failed_when: false
+
+    - name: Join the NetBird network
+      when: "egress_netbird_status.stdout is not search('Management: Connected')"
+      block:
+        # In a file, so the key is not on a command line.
+        - name: Write the setup key
+          ansible.builtin.copy:
+            content: "{{ egress_netbird_setup_key }}\n"
+            dest: /run/netbird-setup-key
+            owner: root
+            group: root
+            mode: "0600"
+          no_log: true
+
+        - name: Join the network
+          ansible.builtin.command: >-
+            netbird up
+            --management-url {{ egress_netbird_management_url }}
+            --setup-key-file /run/netbird-setup-key
+            --interface-name {{ egress_netbird_interface }}
+            --disable-firewall --disable-dns
+            --disable-client-routes --disable-server-routes
+          changed_when: true
+          no_log: true
+      always:
+        - name: Remove the setup key
+          ansible.builtin.file:
+            path: /run/netbird-setup-key
+            state: absent
+
+- name: Look for NetBird when it is switched off
+  ansible.builtin.stat:
+    path: /usr/bin/netbird
+  register: egress_netbird_binary
+  when: not egress_netbird | bool
+
+- name: Remove NetBird when it is switched off
+  ansible.builtin.apt:
+    name: netbird
+    state: absent
+    purge: true
+  when:
+    - not egress_netbird | bool
+    - egress_netbird_binary.stat.exists

@@ -1,0 +1,8 @@
+---
+# A Proxmox user that can read everything and change nothing, with one API
+# token. The monitoring VM's exporter (role grafana) logs in with the token.
+pve_metrics_user: prometheus@pve
+pve_metrics_token: exporter
+# The token's value, kept on this host only and readable by root. Proxmox
+# shows it once, when the token is made.
+pve_metrics_token_file: /root/pve-metrics-token

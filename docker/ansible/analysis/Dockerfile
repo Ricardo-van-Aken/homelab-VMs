@@ -11,7 +11,7 @@ ENV PIP_DISABLE_PIP_VERSION_CHECK=1 \
     PIP_ROOT_USER_ACTION=ignore \
     PYTHONDONTWRITEBYTECODE=1
 
-COPY docker/analysis/requirements.txt /tmp/requirements.txt
+COPY docker/ansible/analysis/requirements.txt /tmp/requirements.txt
 
 # Venv without pip, filled by the image's own pip: no installer or bytecode
 # cache ends up in the shipped image.
@@ -19,7 +19,7 @@ RUN python -m venv --without-pip /opt/venv \
     && pip --python /opt/venv/bin/python install --only-binary=:all: --no-compile -r /tmp/requirements.txt
 
 # Galaxy roles and collections.
-COPY requirements.yml /tmp/requirements.yml
+COPY ansible/requirements.yml /tmp/requirements.yml
 # git: roles are pinned to commits and fetched from their repositories
 RUN apk add --no-cache git \
     && /opt/venv/bin/ansible-galaxy role install -r /tmp/requirements.yml -p /opt/venv/share/ansible/roles \

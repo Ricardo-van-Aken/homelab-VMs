@@ -43,10 +43,9 @@ jobs:
       packages: write
     with:
       image: ansible-molecule
-      context: ansible
-      dockerfile: ansible/docker/runtime/Dockerfile
+      dockerfile: docker/ansible/runtime/Dockerfile
       target: molecule
-      hash_paths: ansible/docker/runtime ansible/requirements.yml
+      hash_paths: docker/ansible/runtime ansible/requirements.yml
 
   target:
     needs: scenarios
@@ -57,9 +56,8 @@ jobs:
       packages: write
     with:
       image: molecule-target
-      context: ansible
-      dockerfile: ansible/docker/molecule-target/Dockerfile
-      hash_paths: ansible/docker/molecule-target
+      dockerfile: docker/ansible/molecule-target/Dockerfile
+      hash_paths: docker/ansible/molecule-target
 
   test:
     needs: [scenarios, image, target]

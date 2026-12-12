@@ -11,7 +11,7 @@ driver:
 
 platforms:
   - name: instance
-    # Ubuntu 26.04 with systemd, built from docker/molecule-target. CI passes
+    # Ubuntu 26.04 with systemd, built from docker/ansible/molecule-target. CI passes
     # the registry reference; locally build it with the tag below.
     image: ${MOLECULE_TARGET_IMAGE:-molecule-target:local}
     pre_build_image: true

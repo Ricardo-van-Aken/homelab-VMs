@@ -13,6 +13,19 @@
     fail_msg: /etc/network/interfaces does not source {{ pve_network_dir }}; add `source {{ pve_network_dir }}/*`
   when: pve_network_isolated_bridges | length > 0
 
+# A bridge a VM is on has to be one of these, or the LAN's.
+- name: Refuse a VM on a bridge that is not listed
+  ansible.builtin.assert:
+    that: >-
+      hostvars[item].pve_vm.networks | default([]) | selectattr('bridge', 'defined')
+      | map(attribute='bridge')
+      | difference(pve_network_isolated_bridges + pve_network_other_bridges)
+      | length == 0
+    fail_msg: >-
+      {{ item }} is on a bridge that is not in pve_network_isolated_bridges;
+      add it there, or the bridge is not made, or removed
+  loop: "{{ groups['vms'] }}"
+
 - name: Write the isolated bridges
   ansible.builtin.template:
     src: bridge.j2

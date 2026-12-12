@@ -19,7 +19,12 @@
       - egress_netbird_inbound | rejectattr('proto', 'defined') | list | length == 0
       - egress_netbird_inbound | rejectattr('port', 'defined') | list | length == 0
       - egress_monitoring_ports is mapping
+      - egress_lan_inbound | rejectattr('from', 'defined') | list | length == 0
+      - egress_lan_inbound | rejectattr('proto', 'defined') | list | length == 0
+      - egress_lan_inbound | rejectattr('port', 'defined') | list | length == 0
+      - egress_lan_inbound | length <= 8
     fail_msg: >-
+      egress_lan_inbound with from, proto and port, eight entries at most;
       set egress_isolated with address, network and vm;
       egress_monitoring_ports as `the VM's port: the port on this machine`;
       egress_vpn_address,
@@ -155,74 +160,8 @@
     - not egress_vpn_on
     - egress_vpn_conf.stat.exists
 
-- name: Set up NetBird
-  when: egress_netbird | bool
-  vars:
-    package: "netbird_{{ egress_netbird_version }}_linux_amd64.deb"
-  block:
-    - name: Download NetBird
-      ansible.builtin.get_url:
-        url: "https://github.com/netbirdio/netbird/releases/download/v{{ egress_netbird_version }}/{{ package }}"
-        dest: "/var/cache/{{ package }}"
-        checksum: "{{ egress_netbird_checksum }}"
-        owner: root
-        group: root
-        mode: "0644"
-
-    # The package installs and starts NetBird's service.
-    - name: Install NetBird
-      ansible.builtin.apt:
-        deb: "/var/cache/{{ package }}"
-
-    - name: Look whether this machine has joined the network
-      ansible.builtin.command: netbird status
-      register: egress_netbird_status
-      changed_when: false
-      failed_when: false
-
-    - name: Join the NetBird network
-      when: "egress_netbird_status.stdout is not search('Management: Connected')"
-      block:
-        # In a file, so the key is not on a command line.
-        - name: Write the setup key
-          ansible.builtin.copy:
-            content: "{{ egress_netbird_setup_key }}\n"
-            dest: /run/netbird-setup-key
-            owner: root
-            group: root
-            mode: "0600"
-          no_log: true
-
-        - name: Join the network
-          ansible.builtin.command: >-
-            netbird up
-            --management-url {{ egress_netbird_management_url }}
-            --setup-key-file /run/netbird-setup-key
-            --interface-name {{ egress_netbird_interface }}
-            --disable-firewall --disable-dns
-            --disable-client-routes --disable-server-routes
-          changed_when: true
-          no_log: true
-      always:
-        - name: Remove the setup key
-          ansible.builtin.file:
-            path: /run/netbird-setup-key
-            state: absent
-
-- name: Look for NetBird when it is switched off
-  ansible.builtin.stat:
-    path: /usr/bin/netbird
-  register: egress_netbird_binary
-  when: not egress_netbird | bool
-
-- name: Remove NetBird when it is switched off
-  ansible.builtin.apt:
-    name: netbird
-    state: absent
-    purge: true
-  when:
-    - not egress_netbird | bool
-    - egress_netbird_binary.stat.exists
+- name: NetBird, set up or removed
+  ansible.builtin.import_tasks: netbird.yml
 
 - name: Install the routing rules check
   ansible.builtin.template:
@@ -245,53 +184,5 @@
     state: started
     daemon_reload: true
 
-- name: Set up the VPN tunnel
-  when: egress_vpn_on
-  block:
-    - name: Write the private key the other side made
-      ansible.builtin.copy:
-        content: "{{ egress_vpn_private_key }}\n"
-        dest: "{{ egress_vpn_key_file }}"
-        owner: root
-        group: root
-        mode: "0600"
-      no_log: true
-      notify: Restart VPN tunnel
-      when: egress_vpn_private_key | length > 0
-
-    - name: Write the tunnel config
-      ansible.builtin.template:
-        src: vpn.conf.j2
-        dest: "/etc/wireguard/{{ egress_vpn_interface }}.conf"
-        owner: root
-        group: root
-        mode: "0600"
-      notify: Restart VPN tunnel
-
-    - name: Start the tunnel
-      ansible.builtin.systemd_service:
-        name: "wg-quick@{{ egress_vpn_interface }}"
-        enabled: true
-        state: started
-
-    - name: Apply a changed tunnel before checking it
-      ansible.builtin.meta: flush_handlers
-
-    # The keepalive makes this side start a handshake right away.
-    - name: Wait for the other side to answer
-      ansible.builtin.command: wg show {{ egress_vpn_interface }} latest-handshakes
-      register: egress_vpn_handshake
-      changed_when: false
-      failed_when: false
-      until: egress_vpn_handshake.stdout is search('\s[1-9][0-9]*$')
-      retries: 6
-      delay: 5
-
-    - name: Check the tunnel is up
-      ansible.builtin.assert:
-        that: egress_vpn_handshake.stdout is search('\s[1-9][0-9]*$')
-        fail_msg: >-
-          The other side of the tunnel does not answer. Check
-          egress_vpn_endpoint and egress_vpn_peer_public_key, and that the
-          other side has this machine's public key and tunnel address. With
-          egress_relay, run the playbook for that relay first.
+- name: The VPN tunnel
+  ansible.builtin.import_tasks: tunnel.yml

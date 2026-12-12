@@ -12,6 +12,16 @@ have 80 || ip rule add iif {{ egress_isolated_interface }} to {{ egress_monitori
 have 80 && ip rule del priority 80
 {% endif %}
 
+# Replies to a machine on the LAN that may reach the VM (egress_lan_inbound)
+# take the LAN too. Priorities 81 to 88, one for each.
+{% for index in range(8) %}
+{% if index < egress_lan_inbound | length %}
+have {{ 81 + index }} || ip rule add iif {{ egress_isolated_interface }} to {{ egress_lan_inbound[index].from }} lookup main priority {{ 81 + index }}
+{% else %}
+have {{ 81 + index }} && ip rule del priority {{ 81 + index }}
+{% endif %}
+{% endfor %}
+
 {% if egress_netbird | bool %}
 # Replies to players who came in over NetBird go back over NetBird.
 have 90 || ip rule add iif {{ egress_isolated_interface }} to {{ egress_netbird_network }} lookup main priority 90

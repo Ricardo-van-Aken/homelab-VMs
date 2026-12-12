@@ -177,7 +177,8 @@
             steam_library_list_text: "{{ steam_library_list_file.content | b64decode }}"
             steam_library_entry: "\"path\"\t\t\"{{ steam_library_dir }}\""
             steam_library_index: >-
-              {{ (steam_library_list_text | regex_findall('^\t"(\d+)"', multiline=true) | map('int') | max) + 1 }}
+              {{ (steam_library_list_text | regex_findall('^\t"(\d+)"', multiline=true)
+                  | map('int') | max) + 1 }}
           block:
             - name: Look for a running Steam
               ansible.builtin.command: pgrep -u {{ steam_user | quote }} -x steam
