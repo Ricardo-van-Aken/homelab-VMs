@@ -42,6 +42,8 @@ unit (GPU) passed through
   * WireGuard: second tunnel, with its own clients
 * **monitoring**: Grafana, with the metrics and logs of every machine
   (Prometheus and Loki)
+* **sandbox**: a container instead of a VM, with a test page, to try
+  containers out
 * **torrent** and **torrent-egress**: torrent runs on an isolated network of
   its own and has nothing installed yet. torrent-egress is its only way in
   and out, through a VPN provider's WireGuard tunnel set in its host vars.
@@ -405,9 +407,13 @@ ansible-playbook playbooks/site.yml
 ```
 
 Open `https://grafana.<domain>` and sign in as `admin`. The Machines
-dashboard shows, per machine, CPU, the memory programs really hold, whether
-the file cache is large enough, the programs that use the most, and the
-logs. No machine can pass for another: this VM names the metrics by the
+dashboard compares all machines: the share of its memory and CPU each has
+in use, and its network traffic. The Node dashboard shows what the memory
+and CPU of a physical machine go to: each VM, and the machine itself. The
+One machine dashboard shows, per machine, CPU, the memory programs really
+hold, the network, whether the file cache is large enough, the programs
+that use the most, and the logs. Buttons at the top of each open the
+others. No machine can pass for another: this VM names the metrics by the
 address it reads them from, and files the logs under the machine whose token
 came with them.
 
@@ -594,6 +600,7 @@ the VPN.
 | grafana    | 10.0.1.140 | Grafana                 |
 | jellyfin   | 10.0.1.160 | Jellyfin                |
 | gaming     | 10.0.1.160 | Sunshine, for pairing   |
+| whoami     | 10.0.1.180 | the test page           |
 
 **Other connections**:
 
@@ -669,10 +676,13 @@ In the order the playbook runs them. They live in three directories under
 | pve_template    | Proxmox host: Ubuntu cloud-init template VMs are cloned from |
 | pve_firewall    | Proxmox host: its own firewall, and one rule file per VM     |
 | pve_vms         | Proxmox host: clones and reconciles the VMs in the inventory |
+| pve_containers  | Proxmox host: makes and reconciles the containers in the inventory, all unprivileged |
 | pve_webui       | Proxmox host: its web UI on port 443, with a Let's Encrypt certificate |
 | static_address  | Raspberry Pi: fixed address on its NetworkManager connection |
 | host_firewall   | Raspberry Pi: nftables firewall that drops what is not listed |
-| base            | guest agent (VMs only), unattended upgrades with a restart at night where `base_reboot_time` is set, timezone |
+| vm_base         | VM: waits for cloud-init, guest agent where Proxmox gives the VM one |
+| base            | every VM and Pi: unattended upgrades with a restart at night where `base_reboot_time` is set, timezone |
+| pi_base         | Raspberry Pi: desktop off, least memory for graphics, Bluetooth and Wi-Fi off, unused services stopped |
 | shares          | mounts the VM's virtiofs shares from `pve_vm.shares`         |
 | tunnel_key      | makes a WireGuard key pair on a machine and reads its public half; used by both ends of a tunnel |
 | relay           | public end of an egress VM's tunnel, on a rented server: passes chosen ports down the tunnel and lets the tunnel's traffic out under its own address |
@@ -689,6 +699,7 @@ In the order the playbook runs them. They live in three directories under
 | mealie          | Mealie behind a Caddy proxy that signs the LAN in as one shared account; admin takeover, accounts and public access via API |
 | pihole          | Pi-hole compose stack with local records from the inventory, admin UI behind Caddy; frees port 53 from systemd-resolved |
 | wireguard       | wg-easy compose stack: WireGuard with a web UI behind Caddy |
+| whoami          | a test page behind Caddy, to try out a machine or a container |
 | grafana         | Grafana compose stack with Prometheus, which reads every machine's metrics, and Loki, which takes their logs with a token per machine; dashboards from the role's files, web UI behind Caddy |
 | alloy           | Grafana Alloy: offers a machine's metrics and per-program CPU and memory to the monitoring VM, and sends it the logs |
 
@@ -796,7 +807,7 @@ only: the agent's metrics.
 * **monitoring** (10.0.1.140)
   * 22/tcp: SSH
   * 443/tcp: Grafana web UI, through Caddy
-  * 3100/tcp: logs, sent by every machine's agent with its token (Loki, through Caddy)
+  * 3100/tcp: logs, sent over HTTPS by every machine's agent with its token (Loki, through Caddy)
 * **arcade** (10.0.1.160)
   * 22/tcp: SSH
   * 443/tcp: Jellyfin web UI, through Caddy
@@ -807,6 +818,9 @@ only: the agent's metrics.
   * 47984/tcp, 47989/tcp: Sunshine pairing and control (Moonlight)
   * 48010/tcp: Sunshine Real-Time Streaming Protocol (RTSP)
   * 47998-48000/udp: Sunshine video, control and audio streams
+* **sandbox** (10.0.1.180, a container)
+  * 22/tcp: SSH
+  * 443/tcp: the test page, through Caddy
 * **minecraft-server1-relay** (rented, public)
   * 22/tcp: SSH, from home only
   * 51820/udp: WireGuard, from minecraft-server1-egress

@@ -1,0 +1,16 @@
+---
+# Facts about this machine. Service settings live in group_vars/<service>.yml.
+ansible_host: 10.0.1.180
+
+# The container as the Proxmox host builds it.
+# Its number is the 8 bits of its IP on our LAN (= ansible_host: 180).
+pve_ct:
+  cores: 1
+  memory: 768  # the agent (role alloy) holds about 270 MB on a VM
+  docker: true
+  firewall:
+    in:
+      - proto: tcp
+        port: 80  # HTTP, redirected to HTTPS by Caddy
+      - proto: tcp
+        port: 443  # the test page, through Caddy

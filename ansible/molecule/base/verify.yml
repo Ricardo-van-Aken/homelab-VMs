@@ -7,12 +7,9 @@
     - name: Gather package facts
       ansible.builtin.package_facts:
 
-    # The instance is a container, not a QEMU guest: no agent here.
     - name: Assert base packages are installed
       ansible.builtin.assert:
-        that:
-          - "'unattended-upgrades' in ansible_facts.packages"
-          - "'qemu-guest-agent' not in ansible_facts.packages"
+        that: "'unattended-upgrades' in ansible_facts.packages"
 
     # Installed by prepare.yml, as the cloud image has it.
     - name: Assert the unused programs are gone

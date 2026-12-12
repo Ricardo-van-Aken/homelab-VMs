@@ -1,0 +1,7 @@
+---
+# Settings shared by every container.
+# Proxmox's container image has no other user; the keys are root's.
+ansible_user: root
+ansible_become: false
+# Accept a host key on first contact, but still refuse a changed one.
+ansible_ssh_common_args: -o StrictHostKeyChecking=accept-new

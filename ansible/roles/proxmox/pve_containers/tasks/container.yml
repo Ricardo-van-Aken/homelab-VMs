@@ -1,0 +1,136 @@
+---
+- name: "Read the config of {{ pve_containers_name }}"
+  ansible.builtin.command: pct config {{ pve_containers_spec.vmid }}
+  register: pve_containers_config
+  failed_when: false
+  changed_when: false
+
+# What both a new and an existing container are given.
+- name: "Work out the settings of {{ pve_containers_name }}"
+  vars:
+    nameservers: "{{ pve_containers_spec.nameservers | default(pve_containers_nameservers) }}"
+  ansible.builtin.set_fact:
+    # The card's own settings; Proxmox adds the MAC address and the type.
+    pve_containers_net:
+      name: eth0
+      bridge: "{{ pve_containers_bridge }}"
+      firewall: "1"
+      ip: "{{ hostvars[pve_containers_name].ansible_host }}/{{ pve_containers_network_prefix }}"
+      gw: "{{ pve_containers_gateway }}"
+    pve_containers_wanted: >-
+      {{ {'hostname': pve_containers_name,
+          'cores': pve_containers_spec.cores | string,
+          'memory': pve_containers_spec.memory | string,
+          'swap': pve_containers_spec.swap | string,
+          'onboot': pve_containers_spec.onboot | bool | int | string}
+         | combine({'features': 'keyctl=1,nesting=1'} if pve_containers_spec.docker | bool else {})
+         | combine({'startup': 'order=' ~ pve_containers_spec.start_order}
+                   if pve_containers_spec.start_order is defined else {})
+         | combine({'nameserver': nameservers | join(' ')} if nameservers | length > 0 else {}) }}
+
+# Unprivileged, always: root in the container is an ordinary user here.
+- name: "Create {{ pve_containers_name }}"
+  ansible.builtin.command: >-
+    pct create {{ pve_containers_spec.vmid }} {{ pve_containers_template_path | quote }}
+    --unprivileged 1
+    --storage {{ pve_containers_storage }}
+    --rootfs {{ pve_containers_storage }}:{{ pve_containers_spec.disk }}
+    --ssh-public-keys /root/pve-containers-keys
+    --net0 {{ pve_containers_net.items() | map('join', '=') | join(',') | quote }}
+    {% for key, value in pve_containers_wanted.items() %} --{{ key }} {{ value | quote }}{% endfor %}
+  when: pve_containers_config.rc != 0
+  changed_when: true
+
+- name: "Read the config after creating {{ pve_containers_name }}"
+  ansible.builtin.command: pct config {{ pve_containers_spec.vmid }}
+  register: pve_containers_config
+  changed_when: false
+
+# `pct config` prints `key: value` lines. Only the settings this role owns
+# are compared, and only those that differ are set. Lists such as the
+# card's settings are compared part by part: Proxmox orders them itself.
+- name: "Compare wanted settings with {{ pve_containers_name }}"
+  vars:
+    current: >-
+      {{ dict(pve_containers_config.stdout_lines | map('regex_replace', '^([^:]+): ?(.*)$', '\1')
+              | zip(pve_containers_config.stdout_lines | map('regex_replace', '^([^:]+): ?(.*)$', '\2'))) }}
+    card: >-
+      {{ dict(current.get('net0', '') | split(',') | select('search', '=')
+              | map('split', '=')) }}
+  ansible.builtin.set_fact:
+    pve_containers_changes: >-
+      {%- set ns = namespace(out={}) -%}
+      {%- for key, value in pve_containers_wanted.items() -%}
+      {%- set cur = current.get(key, '') -%}
+      {%- if key == 'features' -%}
+      {%- set same = cur.split(',') | sort == value.split(',') | sort -%}
+      {%- else -%}
+      {%- set same = cur == value -%}
+      {%- endif -%}
+      {%- if not same -%}
+      {%- set ns.out = ns.out | combine({key: value}) -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {%- set net = namespace(differs=false) -%}
+      {%- for key, value in pve_containers_net.items() -%}
+      {%- if card.get(key, '') != value -%}
+      {%- set net.differs = true -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {%- if net.differs -%}
+      {%- set ns.out = ns.out | combine({'net0': (card | combine(pve_containers_net)).items()
+                                                   | map('join', '=') | join(',')}) -%}
+      {%- endif -%}
+      {{ ns.out }}
+
+- name: "Apply settings to {{ pve_containers_name }}"
+  ansible.builtin.command: >-
+    pct set {{ pve_containers_spec.vmid }}
+    {% for key, value in pve_containers_changes.items() %} --{{ key }} {{ value | quote }}{% endfor %}
+  when: pve_containers_changes | length > 0
+  changed_when: true
+
+- name: "Read the power state of {{ pve_containers_name }}"
+  ansible.builtin.command: pct status {{ pve_containers_spec.vmid }}
+  register: pve_containers_status
+  changed_when: false
+
+- name: "Start {{ pve_containers_name }}"
+  ansible.builtin.command: pct start {{ pve_containers_spec.vmid }}
+  when: "'status: running' not in pve_containers_status.stdout"
+  changed_when: true
+
+# Cores, memory and swap change on a running container; its features and
+# its card only when it starts.
+- name: "Restart {{ pve_containers_name }} for settings that need it"
+  ansible.builtin.command: pct reboot {{ pve_containers_spec.vmid }}
+  when:
+    - "'status: running' in pve_containers_status.stdout"
+    - pve_containers_changes.keys() | intersect(['features', 'net0']) | length > 0
+  changed_when: true
+
+- name: "Wait for SSH on {{ pve_containers_name }}"
+  ansible.builtin.wait_for:
+    host: "{{ hostvars[pve_containers_name].ansible_host }}"
+    port: 22
+    timeout: "{{ pve_containers_ssh_timeout }}"
+
+# Ansible needs Python on the machines it sets up, and sudo to run a task
+# as another user.
+- name: "Give {{ pve_containers_name }} what Ansible needs"
+  ansible.builtin.command:
+    argv:
+      - pct
+      - exec
+      - "{{ pve_containers_spec.vmid }}"
+      - --
+      - sh
+      - -c
+      - >-
+        command -v python3 >/dev/null && command -v sudo >/dev/null
+        || { apt-get update -q && apt-get install -y -q python3 sudo && echo installed; }
+  register: pve_containers_python
+  changed_when: "'installed' in pve_containers_python.stdout"
+  retries: 5
+  delay: 5
+  until: pve_containers_python.rc == 0

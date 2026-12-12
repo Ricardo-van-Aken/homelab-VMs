@@ -1,0 +1,40 @@
+---
+# A fresh clone is still running cloud-init, which updates packages on
+# first boot and holds the apt lock meanwhile.
+- name: Check for cloud-init
+  ansible.builtin.stat:
+    path: /usr/bin/cloud-init
+  register: vm_base_cloud_init
+
+# Exit code 2: done, with warnings it recovered from.
+- name: Wait for cloud-init to finish
+  ansible.builtin.command: cloud-init status --wait
+  register: vm_base_cloud_init_status
+  changed_when: false
+  failed_when: vm_base_cloud_init_status.rc not in [0, 2]
+  when: vm_base_cloud_init.stat.exists
+
+# The agent talks over a virtio serial port that only exists when Proxmox
+# gives the VM one; untrusted VMs, rented servers and containers have none.
+# The unit is static (udev-activated), so it is started, never enabled.
+- name: Look for the guest agent's port
+  ansible.builtin.stat:
+    path: /dev/virtio-ports/org.qemu.guest_agent.0
+  register: vm_base_agent_port
+
+- name: Set up the QEMU guest agent
+  when: vm_base_agent_port.stat.exists
+  block:
+    # lock_timeout: the apt-daily timers may hold the lock for a while.
+    - name: Install QEMU guest agent
+      ansible.builtin.apt:
+        name: qemu-guest-agent
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+        lock_timeout: 600
+
+    - name: Start QEMU guest agent
+      ansible.builtin.systemd_service:
+        name: qemu-guest-agent
+        state: started

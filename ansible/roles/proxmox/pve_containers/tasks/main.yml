@@ -1,0 +1,64 @@
+---
+# Creates and reconciles the containers defined in the inventory. A
+# container is made once; afterwards only the settings in its pve_ct dict
+# are kept in line. Containers are never deleted.
+- name: Require a gateway and SSH keys
+  ansible.builtin.assert:
+    that:
+      - pve_containers_gateway | length > 0
+      - pve_containers_ssh_keys | length > 0
+    fail_msg: set pve_containers_gateway and pve_containers_ssh_keys in group_vars/proxmox.yml
+
+- name: Require an address and a definition for every container
+  ansible.builtin.assert:
+    that:
+      - hostvars[item].ansible_host is defined
+      - hostvars[item].pve_ct is defined
+    fail_msg: "{{ item }} needs ansible_host and a pve_ct dict in its host_vars"
+  loop: "{{ groups['containers'] }}"
+
+# A container shares the host's kernel.
+- name: Refuse untrusted containers
+  ansible.builtin.assert:
+    that: not (hostvars[item].pve_ct.untrusted | default(false) | bool)
+    fail_msg: "{{ item }} is untrusted: make it a VM (group vms, pve_vm), not a container"
+  loop: "{{ groups['containers'] }}"
+
+# The inventory name becomes the hostname, which Proxmox validates as a DNS
+# label: letters, digits and hyphens only.
+- name: Require DNS-safe container names
+  ansible.builtin.assert:
+    that: item is match('^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?$')
+    fail_msg: "{{ item }} is not a valid container name; use letters, digits and hyphens"
+  loop: "{{ groups['containers'] }}"
+
+- name: Download the container image
+  ansible.builtin.get_url:
+    url: "{{ pve_containers_template_url }}"
+    checksum: "{{ pve_containers_template_checksum }}"
+    dest: "{{ pve_containers_template_path }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+# `pct create` reads the keys from a file.
+- name: Write the keys for new containers
+  ansible.builtin.copy:
+    content: "{{ pve_containers_ssh_keys | join('\n') }}\n"
+    dest: /root/pve-containers-keys
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Manage each container on this node
+  ansible.builtin.include_tasks: container.yml
+  loop: "{{ groups['containers'] }}"
+  loop_control:
+    loop_var: pve_containers_name
+  vars:
+    # The number is the last octet of the address: 10.0.1.180 -> 180.
+    pve_containers_spec: >-
+      {{ pve_containers_defaults
+         | combine({'vmid': hostvars[pve_containers_name].ansible_host | split('.') | last})
+         | combine(hostvars[pve_containers_name].pve_ct) }}
+  when: pve_containers_spec.node | default(groups['proxmox'] | first) == inventory_hostname

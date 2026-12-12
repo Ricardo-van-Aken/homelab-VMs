@@ -17,7 +17,10 @@ pve_firewall_monitoring: []
 pve_firewall_metrics_port: 9100
 pve_firewall_logs_port: 3100
 
-# Each VM's rules come from `firewall` in its pve_vm (host_vars):
+# The machines that get a rule file: every VM and every container.
+pve_firewall_guests: "{{ groups['vms'] + (groups['containers'] | default([])) }}"
+
+# Each one's rules come from `firewall` in its pve_vm or pve_ct (host_vars):
 #   firewall:
 #     in:                  # what the VM serves
 #       - proto: tcp       # optional, as is port

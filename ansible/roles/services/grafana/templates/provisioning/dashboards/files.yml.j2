@@ -1,11 +1,14 @@
 # {{ ansible_managed }}
 # Dashboards from this role's files/dashboards, each tagged `provisioned`.
-# Grafana refuses to save a change to one or to delete one.
+# Grafana refuses to save a change to one. One whose file is gone is removed
+# from Grafana too, so a moved file moves its dashboard. A directory there
+# is a folder in Grafana, by the same name.
 apiVersion: 1
 providers:
   - name: homelab
     type: file
     allowUiUpdates: false
-    disableDeletion: true
+    disableDeletion: false
     options:
       path: /var/lib/grafana/dashboards
+      foldersFromFilesStructure: true

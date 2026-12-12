@@ -14,7 +14,10 @@ alloy_checksum_arm64: sha256:860933dcdf9535b7b4503e92ae15722668e45c252be8f095a7a
 alloy_port: 9100
 
 # Where the logs go: Loki's push address on the monitoring machine. Required.
-alloy_logs_url: ""  # e.g. http://10.0.1.140:3100/loki/api/v1/push
+alloy_logs_url: ""  # e.g. https://10.0.1.140:3100/loki/api/v1/push
+# The name on that machine's certificate, checked in place of the address in
+# an https URL, so sending logs needs no DNS. Empty: the URL's own host.
+alloy_logs_server_name: ""  # e.g. grafana.example.org
 # Sent with the logs. The monitoring machine knows which machine each token
 # belongs to (grafana_tokens) and files the logs under that machine's name.
 # Required: 32 characters or more, of letters, digits and . _ ~ + / = -

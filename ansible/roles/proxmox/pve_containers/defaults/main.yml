@@ -1,0 +1,48 @@
+---
+# Proxmox's Ubuntu 26.04 container image, version 26.04-1.
+# https://download.proxmox.com/images/system/
+pve_containers_template_url: >-
+  https://download.proxmox.com/images/system/ubuntu-26.04-standard_26.04-1_amd64.tar.zst
+pve_containers_template_checksum: sha256:3b4a29baade9385ba3ca446278e16d07609b200304dc88bec604ba81fe6c2725
+pve_containers_template_path: >-
+  /var/lib/vz/template/cache/{{ pve_containers_template_url | basename }}
+
+# Storage for the containers' root disks.
+pve_containers_storage: local-lvm
+pve_containers_bridge: vmbr0
+# Containers get a static address: ansible_host in this network.
+pve_containers_network_prefix: 24
+pve_containers_gateway: ""  # required, e.g. 10.0.1.1
+# Resolvers for the containers. Empty: whatever the Proxmox host uses.
+pve_containers_nameservers: []
+# Public keys that may log in as root on every new container. Required.
+pve_containers_ssh_keys: []
+# Seconds to wait for a container to answer on SSH after it is started.
+pve_containers_ssh_timeout: 120
+
+# Each container is a host in the `containers` group with an ansible_host
+# and a `pve_ct` dict. Its number is the last octet of ansible_host
+# (10.0.1.180 -> 180). Every container is unprivileged: root in it is an
+# ordinary user on the Proxmox host. It still shares the host's kernel, so
+# nothing untrusted or reached from the internet belongs in one.
+#   pve_ct:
+#     node: srv1           # Proxmox host it runs on; default: the only one
+#     cores: 1
+#     memory: 512          # MiB
+#     swap: 0              # MiB
+#     disk: 8              # GiB of root disk; set when it is made, never
+#                          # resized by this role
+#     docker: true         # lets Docker run in it (nesting and keyctl)
+#     nameservers:         # instead of pve_containers_nameservers
+#       - 1.1.1.1
+#     onboot: false        # stays off when the Proxmox host starts
+#     start_order: 1       # started in this order when the host starts
+#     firewall: {}         # as for a VM (role pve_firewall)
+# Defaults for the optional keys:
+pve_containers_defaults:
+  cores: 1
+  memory: 512
+  swap: 0
+  disk: 8
+  docker: false
+  onboot: true

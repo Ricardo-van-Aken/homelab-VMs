@@ -13,14 +13,15 @@ grafana_logs_retention: 180d
 # the ports its egress VM passes on (egress_monitoring_ports): the agent,
 # and on a Minecraft server the game's own figures and the players'
 # statistics. Those are many series that change slowly: read every quarter
-# of an hour, with a limit of their own. A VM's number on the Proxmox host
-# is the last part of its address.
+# of an hour, with a limit of their own. The number of a VM or a container
+# on the Proxmox host is the last part of its address.
 grafana_machines: >-
   {%- set machines = [] -%}
-  {%- for host in groups['vms'] + groups['proxmox'] + (groups['pis'] | default([])) -%}
+  {%- for host in groups['vms'] + (groups['containers'] | default([])) + groups['proxmox']
+                  + (groups['pis'] | default([])) -%}
     {%- set egress = hostvars[host].isolated_egress | default('') -%}
     {%- set machine = {'name': host, 'address': hostvars[host].ansible_host, 'port': alloy_port} -%}
-    {%- if host in groups['vms'] -%}
+    {%- if host in groups['vms'] + (groups['containers'] | default([])) -%}
       {%- set machine = machine | combine({'vmid': hostvars[host].ansible_host.split('.') | last}) -%}
     {%- endif -%}
     {%- if egress -%}

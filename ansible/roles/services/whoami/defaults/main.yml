@@ -1,0 +1,11 @@
+---
+# A page that shows the request it got: a stand-in for a real service, to
+# try out a machine or a container with Docker and Caddy on it.
+whoami_image: >-
+  traefik/whoami:v1.12.0@sha256:c4717a8d1f0134a7444e24f881160e033991f23027c6c5a9a3f8fd22e70d1d44
+whoami_dir: /opt/stacks/whoami
+
+# Name Caddy (role caddy) answers, forwarding to the page, which itself
+# listens on 127.0.0.1 only.
+whoami_domain: "{{ inventory_hostname }}"
+whoami_http_port: 8080

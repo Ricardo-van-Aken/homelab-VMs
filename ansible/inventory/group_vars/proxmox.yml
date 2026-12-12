@@ -27,6 +27,12 @@ pve_vms_nameservers: >-
       + (groups['pis'] | default([]) | intersect(groups['pihole'])))
      | map('extract', hostvars, 'ansible_host') | list }}
 
+# Containers (role pve_containers): the same network, resolvers and keys as
+# the VMs.
+pve_containers_gateway: "{{ pve_vms_gateway }}"
+pve_containers_nameservers: "{{ pve_vms_nameservers }}"
+pve_containers_ssh_keys: "{{ ssh_keys_authorized }}"
+
 # Bridges without a physical port or host address (role pve_network), one
 # per isolated VM; each one's only way out is its own egress VM. Named after
 # that egress VM's last octet: egress 10.0.1.225 serves vmbr225 and

@@ -1,7 +1,7 @@
 {
   "uid": "minecraft-players",
   "title": "Minecraft players",
-  "description": "Totals since each player first joined, from the game's own statistics. They are read every quarter of an hour, and the game writes them when it saves. A player shows by name once seen online, before that by id.",
+  "description": "Each player's totals since they first joined. Updated about every quarter of an hour. A player shows by id until seen online.",
   "tags": [
     "homelab",
     "minecraft",
@@ -77,13 +77,29 @@
   },
   "panels": [
     {
-      "id": 1,
+      "id": 50,
       "type": "text",
       "title": "",
       "transparent": true,
       "gridPos": {
         "x": 0,
         "y": 0,
+        "w": 24,
+        "h": 2
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "Each player's totals since they first joined. Updated about every quarter of an hour. A player shows by id until seen online."
+      }
+    },
+    {
+      "id": 1,
+      "type": "text",
+      "title": "",
+      "transparent": true,
+      "gridPos": {
+        "x": 0,
+        "y": 2,
         "w": 24,
         "h": 2
       },
@@ -103,7 +119,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 2,
+        "y": 4,
         "w": 12,
         "h": 9
       },
@@ -162,7 +178,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 2,
+        "y": 4,
         "w": 12,
         "h": 9
       },
@@ -220,7 +236,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 11,
+        "y": 13,
         "w": 12,
         "h": 9
       },
@@ -278,7 +294,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 11,
+        "y": 13,
         "w": 12,
         "h": 9
       },
@@ -336,7 +352,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 20,
+        "y": 22,
         "w": 24,
         "h": 9
       },
@@ -390,7 +406,7 @@
       "transparent": true,
       "gridPos": {
         "x": 0,
-        "y": 29,
+        "y": 31,
         "w": 24,
         "h": 2
       },
@@ -410,7 +426,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 31,
+        "y": 33,
         "w": 12,
         "h": 10
       },
@@ -468,7 +484,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 31,
+        "y": 33,
         "w": 12,
         "h": 10
       },
@@ -526,7 +542,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 41,
+        "y": 43,
         "w": 24,
         "h": 10
       },

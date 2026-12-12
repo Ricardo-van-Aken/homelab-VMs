@@ -1,0 +1,71 @@
+---
+- name: Look for the Pi's boot settings
+  ansible.builtin.stat:
+    path: "{{ pi_base_config }}"
+  register: pi_base_config_file
+
+- name: Check the settings
+  ansible.builtin.assert:
+    that:
+      - pi_base_config_file.stat.exists
+      - pi_base_gpu_memory | int >= 16
+      - pi_base_wifi | bool or ansible_facts.default_ipv4.interface is not match('wl')
+    fail_msg: >-
+      {{ pi_base_config }} has to exist (Raspberry Pi OS),
+      pi_base_gpu_memory is 16 or more, and pi_base_wifi stays true on a Pi
+      that is reached over Wi-Fi
+      ({{ ansible_facts.default_ipv4.interface | default('no default route') }})
+
+- name: Read what the Pi starts into
+  ansible.builtin.command: systemctl get-default
+  register: pi_base_default_target
+  changed_when: false
+  when: not pi_base_desktop | bool
+
+- name: Start without the desktop
+  ansible.builtin.command: systemctl set-default multi-user.target
+  changed_when: true
+  when: not pi_base_desktop | bool and pi_base_default_target.stdout != 'multi-user.target'
+  register: pi_base_default_target_set
+
+# Stops what only the desktop needs; SSH and the services keep running.
+- name: Stop the running desktop
+  ansible.builtin.command: systemctl isolate multi-user.target
+  changed_when: true
+  when: pi_base_default_target_set is changed
+
+# [all] first: the file may end in a section for one model only.
+- name: Write the boot settings
+  ansible.builtin.blockinfile:
+    path: "{{ pi_base_config }}"
+    marker: "# {mark} pi_base (Ansible)"
+    block: |
+      [all]
+      gpu_mem={{ pi_base_gpu_memory }}
+      {% if not pi_base_bluetooth | bool %}
+      dtoverlay=disable-bt
+      {% endif %}
+      {% if not pi_base_wifi | bool %}
+      dtoverlay=disable-wifi
+      {% endif %}
+  register: pi_base_boot
+
+- name: List the services on this machine
+  ansible.builtin.service_facts:
+
+# A socket is listed under its service.
+- name: Stop the services nothing uses
+  vars:
+    service: "{{ item | regex_replace('[.]socket$', '.service') }}"
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: stopped
+    enabled: false
+  loop: "{{ pi_base_unused_services }}"
+  when:
+    - service in ansible_facts.services
+    - ansible_facts.services[service].status != 'not-found'
+
+- name: Restart with the new boot settings  # noqa: no-handler
+  ansible.builtin.reboot:
+  when: pi_base_boot is changed and pi_base_reboot | bool

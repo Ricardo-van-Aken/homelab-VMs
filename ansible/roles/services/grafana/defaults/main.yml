@@ -55,6 +55,7 @@ grafana_logs_request: 8MB
 
 # Where the agents send their logs. Caddy answers on this port and passes on
 # the one request that writes logs, when a machine's token comes with it.
+# With caddy_https it is HTTPS, with the certificate of grafana_domain.
 grafana_logs_port: 3100
 # Loki itself, on 127.0.0.1 only.
 grafana_loki_port: 3101

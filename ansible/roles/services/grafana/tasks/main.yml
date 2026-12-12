@@ -127,6 +127,26 @@
     - provisioning/dashboards/files.yml
   notify: Restart the Grafana stack
 
+- name: List the dashboards on this machine
+  ansible.builtin.find:
+    paths: "{{ grafana_dir }}/dashboards"
+    patterns: "*.json"
+    recurse: true
+  register: grafana_dashboards_present
+
+# A dashboard that was moved or removed in this role would stay behind, and
+# Grafana refuses two files with the same dashboard.
+- name: Remove the dashboards this role no longer has
+  vars:
+    kept: >-
+      {{ query('community.general.filetree', role_path ~ '/files/dashboards')
+         | selectattr('state', 'equalto', 'file') | map(attribute='path')
+         | map('regex_replace', '^', grafana_dir ~ '/dashboards/') | list }}
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ grafana_dashboards_present.files | map(attribute='path') | difference(kept) }}"
+
 - name: Copy the dashboards
   ansible.builtin.copy:
     src: dashboards/
@@ -134,6 +154,7 @@
     owner: root
     group: "{{ grafana_user }}"
     mode: "0640"
+    directory_mode: "0750"
 
 # Series Prometheus works out itself from the ones it reads.
 - name: Copy Prometheus's rules

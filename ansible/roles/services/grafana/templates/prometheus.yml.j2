@@ -38,7 +38,7 @@ scrape_configs:
         replacement: container $1
 {% for machine in grafana_machines if machine.vmid is defined %}
       - source_labels: [id]
-        regex: /qemu[.]slice/{{ machine.vmid }}[.]scope
+        regex: /(qemu[.]slice/{{ machine.vmid }}[.]scope|lxc/{{ machine.vmid }})
         target_label: vm
         replacement: {{ machine.name }}
 {% endfor %}
