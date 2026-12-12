@@ -57,13 +57,18 @@
         {%- endif -%}
       {%- endfor -%}
       {{ out }}
+    # The mark of a VM this role made, beside any tags it already has.
+    marked: >-
+      {{ (current.get('tags', '') | split(';') | select | list + [pve_vms_tag])
+         | unique | sort | join(';') }}
     wanted: >-
       {{ {'name': pve_vms_name,
+          'tags': marked,
           'cores': pve_vms_spec.cores | string,
           'memory': pve_vms_spec.memory | string,
           'bios': pve_vms_spec.bios,
           'vga': pve_vms_spec.vga,
-          'onboot': pve_vms_spec.onboot | bool | int | string}
+          'onboot': (pve_vms_spec.onboot | bool and pve_vms_spec.running | bool) | int | string}
          | combine({'startup': 'order=' ~ pve_vms_spec.start_order} if pve_vms_spec.start_order is defined else {})
          | combine(networks)
          | combine({'nameserver': nameservers | join(' ')} if nameservers | length > 0 else {})
@@ -91,17 +96,21 @@
       {%- if key.startswith('virtiofs') -%}
       {%- set cur = cur | regex_search('dirid=[^,]*') or '' -%}
       {%- endif -%}
+      {#- Proxmox orders the tags itself: the mark being there is enough. -#}
+      {%- if key == 'tags' and pve_vms_tag in cur | split(';') -%}
+      {%- set cur = value -%}
+      {%- endif -%}
       {%- if cur != value -%}
       {%- set ns.out = ns.out | combine({key: value}) -%}
       {%- endif -%}
       {%- endfor -%}
       {{ ns.out }}
 
-# onboot and startup take effect on a running VM; every other setting needs
-# the VM to be shut down and started.
+# onboot, startup and tags take effect on a running VM; every other setting
+# needs the VM to be shut down and started.
 - name: "Pick the changes that need a restart of {{ pve_vms_name }}"
   ansible.builtin.set_fact:
-    pve_vms_restart_changes: "{{ pve_vms_changes.keys() | difference(['onboot', 'startup']) }}"
+    pve_vms_restart_changes: "{{ pve_vms_changes.keys() | difference(['onboot', 'startup', 'tags']) }}"
 
 - name: "Apply settings to {{ pve_vms_name }}"
   ansible.builtin.command: >-
@@ -127,13 +136,16 @@
 
 # Hardware changes on a running VM are pending until it is powered off. Shut
 # it down cleanly (never `qm stop`: a GPU without function-level reset would
-# not come back) and start it again below, unless the VM opted out.
-- name: "Shut down for hardware changes on {{ pve_vms_name }}"
+# not come back) and start it again below, unless the VM opted out. A VM
+# with running: false is shut down the same way and stays off.
+- name: "Shut down, for hardware changes or to keep off, {{ pve_vms_name }}"
   ansible.builtin.command: qm shutdown {{ pve_vms_spec.vmid }} --timeout {{ pve_vms_ssh_timeout }}
   when:
     - "'status: running' in pve_vms_status.stdout"
-    - pve_vms_restart_changes | length > 0 or pve_vms_needs_efidisk
-    - pve_vms_spec.restart_on_change | bool
+    - >-
+      not pve_vms_spec.running | bool
+      or ((pve_vms_restart_changes | length > 0 or pve_vms_needs_efidisk)
+          and pve_vms_spec.restart_on_change | bool)
   register: pve_vms_shutdown
   changed_when: true
 
@@ -148,9 +160,12 @@
   changed_when: false
   when: pve_vms_shutdown is not skipped
 
+# A VM with running: false stays off.
 - name: "Start {{ pve_vms_name }}"
   ansible.builtin.command: qm start {{ pve_vms_spec.vmid }}
-  when: "'status: running' not in pve_vms_status.stdout or pve_vms_shutdown is not skipped"
+  when:
+    - pve_vms_spec.running | bool
+    - "'status: running' not in pve_vms_status.stdout or pve_vms_shutdown is not skipped"
   changed_when: true
 
 - name: "Wait for SSH on {{ pve_vms_name }}"
@@ -158,7 +173,9 @@
     host: "{{ hostvars[pve_vms_name].ansible_host }}"
     port: 22
     timeout: "{{ pve_vms_ssh_timeout }}"
-  when: pve_vms_spec.wait_for_ssh | bool
+  when:
+    - pve_vms_spec.running | bool
+    - pve_vms_spec.wait_for_ssh | bool
 
 # Settings waiting for the next start, from this run or an earlier one:
 # `qm pending` marks them `new` (changed) or `del` (removed).

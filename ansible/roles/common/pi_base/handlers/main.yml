@@ -1,0 +1,12 @@
+---
+# The desktop's login screen, whichever program provides it; SSH and the
+# services keep running.
+- name: Stop the desktop
+  ansible.builtin.systemd_service:
+    name: display-manager.service
+    state: stopped
+
+# After the desktop, so a Pi that restarts anyway does so last.
+- name: Restart the Pi
+  ansible.builtin.reboot:
+  when: pi_base_reboot | bool

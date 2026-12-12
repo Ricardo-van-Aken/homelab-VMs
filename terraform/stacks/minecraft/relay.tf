@@ -23,6 +23,8 @@ locals {
 }
 
 resource "hcloud_firewall" "relay" {
+  count = var.relay_server ? 1 : 0
+
   name = var.relay_name
 
   rule {
@@ -89,8 +91,8 @@ resource "hcloud_server" "relay" {
   server_type  = var.relay_server_type
   image        = var.image
   location     = var.location
-  ssh_keys     = [for key in hcloud_ssh_key.admin : key.id]
-  firewall_ids = [hcloud_firewall.relay.id]
+  ssh_keys     = [for key in data.hcloud_ssh_key.admin : key.id]
+  firewall_ids = [hcloud_firewall.relay[0].id]
 
   # A new key or image is for the next server; it does not rebuild this one.
   lifecycle {

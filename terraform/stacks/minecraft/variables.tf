@@ -5,7 +5,7 @@ variable "location" {
 }
 
 variable "backup_bucket" {
-  description = "Name of the bucket for the Minecraft backups."
+  description = "Name of the bucket for the Minecraft backups. Empty: there is none."
   type        = string
 }
 

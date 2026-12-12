@@ -1,7 +1,7 @@
 ---
 # Creates and reconciles the VMs defined in the inventory. A VM is cloned
 # once; afterwards only the settings in its pve_vm dict are kept in line.
-# VMs are never deleted.
+# A VM this role made is destroyed once it is no longer in the inventory.
 - name: Require a gateway for the static addresses
   ansible.builtin.assert:
     that: pve_vms_gateway | length > 0
@@ -85,3 +85,59 @@
          | combine({'vmid': hostvars[pve_vms_name].ansible_host | split('.') | last})
          | combine(hostvars[pve_vms_name].pve_vm) }}
   when: pve_vms_spec.node | default(groups['proxmox'] | first) == inventory_hostname
+
+# Removal: only a VM on this node that carries this role's tag, is no
+# template, and has no host in the inventory. Never with an empty `vms`
+# group, which is more likely a mistake than a wish.
+- name: List the VMs on this node
+  ansible.builtin.command: qm list
+  register: pve_vms_list
+  changed_when: false
+  when: pve_vms_remove | bool and groups['vms'] | length > 0
+
+- name: Read the VMs that are not in the inventory
+  vars:
+    present: >-
+      {{ (pve_vms_list.stdout_lines | default([]))[1:] | map('trim') | map('split')
+         | map('first') | list }}
+    wanted: >-
+      {{ groups['vms'] | map('extract', hostvars, 'ansible_host') | map('split', '.')
+         | map('last') | list }}
+  ansible.builtin.command: qm config {{ item }}
+  register: pve_vms_strangers
+  changed_when: false
+  loop: "{{ present | difference(wanted) }}"
+
+- name: Pick the VMs this role made that left the inventory
+  vars:
+    tagged: "^tags: (.*;)?{{ pve_vms_tag | regex_escape }}(;|$)"
+  ansible.builtin.set_fact:
+    pve_vms_leaving: >-
+      {%- set out = [] -%}
+      {%- for vm in pve_vms_strangers.results -%}
+      {%- if vm.stdout is search(tagged, multiline=true)
+             and vm.stdout is not search('^template: 1', multiline=true) -%}
+      {%- set _ = out.append(vm.item) -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ out }}
+
+- name: Read the power state of the VMs that leave
+  ansible.builtin.command: qm status {{ item }}
+  register: pve_vms_leaving_status
+  changed_when: false
+  loop: "{{ pve_vms_leaving }}"
+
+# Switched off if it does not shut down in time: it is removed next.
+- name: Shut down the VMs that leave
+  ansible.builtin.command: qm shutdown {{ item.item }} --forceStop 1 --timeout 120
+  changed_when: true
+  loop: "{{ pve_vms_leaving_status.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: "'status: running' in item.stdout"
+
+- name: Remove the VMs that leave, with their disks
+  ansible.builtin.command: qm destroy {{ item }} --purge 1 --destroy-unreferenced-disks 1
+  changed_when: true
+  loop: "{{ pve_vms_leaving }}"

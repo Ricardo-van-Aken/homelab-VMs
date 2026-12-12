@@ -124,7 +124,14 @@
     - prometheus.yml
     - loki.yml
     - provisioning/datasources/stores.yml
-    - provisioning/dashboards/files.yml
+  notify: Restart the Grafana stack
+
+# How the dashboards were loaded before; both ways at once would fight over
+# the same dashboards.
+- name: Remove the earlier way of loading dashboards
+  ansible.builtin.file:
+    path: "{{ grafana_dir }}/provisioning/dashboards/files.yml"
+    state: absent
   notify: Restart the Grafana stack
 
 - name: List the dashboards on this machine
@@ -146,6 +153,25 @@
     path: "{{ item }}"
     state: absent
   loop: "{{ grafana_dashboards_present.files | map(attribute='path') | difference(kept) }}"
+
+- name: List the dashboard folders on this machine
+  ansible.builtin.find:
+    paths: "{{ grafana_dir }}/dashboards"
+    file_type: directory
+    recurse: true
+  register: grafana_folders_present
+
+# A directory is a folder in Grafana, also when it is empty.
+- name: Remove the dashboard folders this role no longer has
+  vars:
+    kept: >-
+      {{ query('community.general.filetree', role_path ~ '/files/dashboards')
+         | selectattr('state', 'equalto', 'directory') | map(attribute='path')
+         | map('regex_replace', '^', grafana_dir ~ '/dashboards/') | list }}
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ grafana_folders_present.files | map(attribute='path') | difference(kept) }}"
 
 - name: Copy the dashboards
   ansible.builtin.copy:
@@ -202,3 +228,34 @@
     remove_orphans: true
     wait: true
     wait_timeout: 180
+
+- name: Restart Grafana now when its configuration changed
+  ansible.builtin.meta: flush_handlers
+
+- name: Wait for Grafana to answer
+  ansible.builtin.uri:
+    url: "{{ grafana_api }}/api/health"
+  register: grafana_health
+  until: grafana_health.status == 200
+  retries: 30
+  delay: 5
+
+- name: Tell Grafana where the dashboards are
+  ansible.builtin.import_tasks: repository.yml
+
+- name: Check the service accounts
+  ansible.builtin.assert:
+    that:
+      - item.name is match('^[a-z0-9]([a-z0-9-]*[a-z0-9])?$')
+      - item.role | default('Viewer') in ['Viewer', 'Editor', 'Admin']
+    fail_msg: >-
+      every entry in grafana_service_accounts needs a name of lower-case
+      letters, digits and hyphens, and a role of Viewer, Editor or Admin
+  loop: "{{ grafana_service_accounts }}"
+
+- name: Set up the service accounts
+  ansible.builtin.include_tasks: service_account.yml
+  loop: "{{ grafana_service_accounts }}"
+  loop_control:
+    loop_var: grafana_account
+    label: "{{ grafana_account.name }}"

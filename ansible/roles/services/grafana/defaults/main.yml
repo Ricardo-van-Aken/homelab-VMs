@@ -66,8 +66,39 @@ grafana_domain: "{{ inventory_hostname }}"
 grafana_url: "{{ caddy_scheme }}{{ grafana_domain }}"
 grafana_http_port: 3000
 
-# The admin account. Grafana takes the password at its first start only;
-# afterwards change it in Grafana. Required: put it in the group's
-# secrets.sops.yaml.
+# Grafana itself, for this role's own requests.
+grafana_api: "http://127.0.0.1:{{ grafana_http_port }}"
+grafana_repositories_api: >-
+  {{ grafana_api }}/apis/provisioning.grafana.app/v0alpha1/namespaces/default/repositories
+
+# The dashboards are this role's files/dashboards. A directory there is a
+# folder in Grafana, named in its _folder.json. Grafana shows them all as
+# provisioned and read-only, and follows the files: a changed or removed
+# file or directory changes or removes its dashboard or folder within a
+# minute or two.
+grafana_dashboards_repository: homelab
+grafana_repository_spec:
+  title: Homelab
+  type: local
+  local:
+    path: /var/lib/grafana/dashboards
+  sync:
+    enabled: true
+    # The directories are folders at the top, with no folder around them.
+    target: folderless
+    intervalSeconds: 60
+  # No way to write: the files in this role are the only source.
+  workflows: []
+
+# The admin account. Grafana takes the password at its first start only.
+# This role logs in with it, so after changing it in Grafana, change it
+# here too. Required: put it in the group's secrets.sops.yaml.
 grafana_admin_user: admin
 grafana_admin_password: ""
+
+# Accounts for programs that use Grafana through its API. Viewer reads the
+# dashboards and queries the stores, and changes nothing. Their tokens are
+# made by hand, in Grafana.
+#   - name: mcp
+#     role: Viewer         # or Editor or Admin; default Viewer
+grafana_service_accounts: []

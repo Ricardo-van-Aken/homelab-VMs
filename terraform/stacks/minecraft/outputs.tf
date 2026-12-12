@@ -1,6 +1,6 @@
 output "backup_repository" {
   description = "Value for minecraft_backup_repository in ansible/inventory/group_vars/minecraft/main.yml."
-  value       = "s3:https://${var.location}.your-objectstorage.com/${module.backups.name}"
+  value       = var.backup_bucket != "" ? "s3:https://${var.location}.your-objectstorage.com/${module.backups[0].name}" : null
 }
 
 # Shown with `tofu output -raw <name>`; the names contain the domain.

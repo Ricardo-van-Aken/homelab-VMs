@@ -38,17 +38,42 @@
           - containers['/grafana'].NetworkSettings.Ports['3000/tcp'] | map(attribute='HostIp') | unique == ['127.0.0.1']
 
     # Through Caddy on port 80, by the name in grafana_domain.
+    # Grafana reads the directory a moment after it was told where it is.
     - name: Read the dashboard with the admin password
       ansible.builtin.uri:
-        url: http://localhost/api/dashboards/uid/machines
+        url: http://localhost/apis/dashboard.grafana.app/v1/namespaces/default/dashboards/machines
+        status_code: [200, 404]
         <<: *login
       register: grafana_dashboard
+      until: grafana_dashboard.status == 200
+      retries: 12
+      delay: 10
 
-    - name: Assert the dashboard was loaded from the role's files
+    - name: Assert the dashboard was loaded from the role's files, read-only
       ansible.builtin.assert:
         that:
-          - grafana_dashboard.json.dashboard.title == 'Machines'
-          - grafana_dashboard.json.meta.provisioned
+          - grafana_dashboard.json.spec.title == 'Machines'
+          - grafana_dashboard.json.metadata.annotations['grafana.app/managedBy'] == 'repo'
+          - grafana_dashboard.json.metadata.annotations['grafana.app/folder'] == 'machines-dashboards'
+
+    - name: Try to save over the dashboard
+      ansible.builtin.uri:
+        url: http://localhost/api/dashboards/db
+        method: POST
+        body_format: json
+        body:
+          dashboard:
+            uid: machines
+            title: Machines
+            panels: []
+          overwrite: true
+        status_code: [200, 400, 403]
+        <<: *login
+      register: grafana_dashboard_save
+
+    - name: Assert Grafana refused
+      ansible.builtin.assert:
+        that: grafana_dashboard_save.status != 200
 
     # Prometheus reads every half minute; the first reading takes a moment.
     - name: Ask Prometheus for the machines' metrics, through Grafana

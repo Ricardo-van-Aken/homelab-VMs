@@ -25,5 +25,5 @@ pi_base_unused_services:
   - triggerhappy.service
 
 # The boot settings apply after a restart: a Pi whose settings changed
-# restarts, one that is set up never does.
+# restarts at the end of the play, one that is set up never does.
 pi_base_reboot: true

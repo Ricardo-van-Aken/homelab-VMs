@@ -10,26 +10,20 @@ locals {
   }
 }
 
-# A public key can be at Hetzner only once: a later stack looks these up
-# (data "hcloud_ssh_keys") instead of uploading them again.
-resource "hcloud_ssh_key" "admin" {
-  for_each = local.ssh_keys
+# The keys are the ssh-keys stack's; they are looked up by name, and only
+# while one of the two servers exists.
+data "hcloud_ssh_key" "admin" {
+  for_each = toset(var.relay_server || var.standby_server ? nonsensitive(keys(local.ssh_keys)) : [])
 
-  name       = each.key
-  public_key = each.value
-
-  lifecycle {
-    precondition {
-      condition     = each.key != ""
-      error_message = "Every key in ssh_keys_authorized needs a comment after the key itself; Hetzner lists it under that name."
-    }
-  }
+  name = each.key
 }
 
 # Hetzner's firewall, in front of the server. Docker publishes the game
 # ports past any firewall on the server itself, so this is the one that
 # counts.
 resource "hcloud_firewall" "standby" {
+  count = var.standby_server ? 1 : 0
+
   name = var.standby_name
 
   rule {
@@ -95,8 +89,8 @@ resource "hcloud_server" "standby" {
   server_type  = var.standby_server_type
   image        = var.image
   location     = var.location
-  ssh_keys     = [for key in hcloud_ssh_key.admin : key.id]
-  firewall_ids = [hcloud_firewall.standby.id]
+  ssh_keys     = [for key in data.hcloud_ssh_key.admin : key.id]
+  firewall_ids = [hcloud_firewall.standby[0].id]
 
   # A new key or image is for the next server; it does not rebuild this one.
   lifecycle {

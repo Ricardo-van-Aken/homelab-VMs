@@ -11,6 +11,10 @@ isolated_egress: minecraft-server1-egress
 # The VM as the Proxmox host builds it.
 # Its VMID is the 8 bits of its IP on the isolated network (= 170).
 pve_vm:
+  # Kept with its world, but switched off (docs/minecraft.md).
+  # TODO: remove this line to run the server again, with its egress VM back
+  # in hosts.yml.
+  running: false
   cores: 4
   memory: 9216  # 2 GB above minecraft_memory_limit
   # The game loop runs on one core; keep every core it may get a fast one.

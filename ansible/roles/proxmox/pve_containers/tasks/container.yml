@@ -19,10 +19,12 @@
       gw: "{{ pve_containers_gateway }}"
     pve_containers_wanted: >-
       {{ {'hostname': pve_containers_name,
+          'tags': pve_containers_tag,
           'cores': pve_containers_spec.cores | string,
           'memory': pve_containers_spec.memory | string,
           'swap': pve_containers_spec.swap | string,
-          'onboot': pve_containers_spec.onboot | bool | int | string}
+          'onboot': (pve_containers_spec.onboot | bool and pve_containers_spec.running | bool)
+                    | int | string}
          | combine({'features': 'keyctl=1,nesting=1'} if pve_containers_spec.docker | bool else {})
          | combine({'startup': 'order=' ~ pve_containers_spec.start_order}
                    if pve_containers_spec.start_order is defined else {})
@@ -64,6 +66,10 @@
       {%- set cur = current.get(key, '') -%}
       {%- if key == 'features' -%}
       {%- set same = cur.split(',') | sort == value.split(',') | sort -%}
+      {%- elif key == 'tags' -%}
+      {#- The mark of a container this role made, beside any tags it has. -#}
+      {%- set same = value in cur.split(';') -%}
+      {%- set value = (cur.split(';') | select | list + [value]) | join(';') -%}
       {%- else -%}
       {%- set same = cur == value -%}
       {%- endif -%}
@@ -95,16 +101,27 @@
   register: pve_containers_status
   changed_when: false
 
+# A container with running: false stays off.
 - name: "Start {{ pve_containers_name }}"
   ansible.builtin.command: pct start {{ pve_containers_spec.vmid }}
-  when: "'status: running' not in pve_containers_status.stdout"
+  when:
+    - pve_containers_spec.running | bool
+    - "'status: running' not in pve_containers_status.stdout"
+  changed_when: true
+
+- name: "Shut down and keep off {{ pve_containers_name }}"
+  ansible.builtin.command: pct shutdown {{ pve_containers_spec.vmid }} --timeout 60
+  when:
+    - not pve_containers_spec.running | bool
+    - "'status: running' in pve_containers_status.stdout"
   changed_when: true
 
 # Cores, memory and swap change on a running container; its features and
 # its card only when it starts.
-- name: "Restart {{ pve_containers_name }} for settings that need it"
+- name: "Restart for the changed settings of {{ pve_containers_name }}"
   ansible.builtin.command: pct reboot {{ pve_containers_spec.vmid }}
   when:
+    - pve_containers_spec.running | bool
     - "'status: running' in pve_containers_status.stdout"
     - pve_containers_changes.keys() | intersect(['features', 'net0']) | length > 0
   changed_when: true
@@ -114,10 +131,11 @@
     host: "{{ hostvars[pve_containers_name].ansible_host }}"
     port: 22
     timeout: "{{ pve_containers_ssh_timeout }}"
+  when: pve_containers_spec.running | bool
 
 # Ansible needs Python on the machines it sets up, and sudo to run a task
 # as another user.
-- name: "Give {{ pve_containers_name }} what Ansible needs"
+- name: "Install what Ansible needs in {{ pve_containers_name }}"
   ansible.builtin.command:
     argv:
       - pct
@@ -134,3 +152,4 @@
   retries: 5
   delay: 5
   until: pve_containers_python.rc == 0
+  when: pve_containers_spec.running | bool
