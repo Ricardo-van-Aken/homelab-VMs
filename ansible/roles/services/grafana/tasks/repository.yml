@@ -4,7 +4,7 @@
 # there Grafana shows them as provisioned and read-only.
 - name: Look for the dashboards' repository
   ansible.builtin.uri:
-    url: "{{ grafana_api }}/apis/provisioning.grafana.app/v0alpha1/namespaces/default/repositories/{{ grafana_dashboards_repository }}"
+    url: "{{ grafana_repositories_api }}/{{ grafana_dashboards_repository }}"
     url_username: "{{ grafana_admin_user }}"
     url_password: "{{ grafana_admin_password }}"
     force_basic_auth: true
@@ -24,7 +24,7 @@
 # repository is removed, with the dashboards it loaded, and made anew.
 - name: Remove a repository that puts the folders elsewhere
   ansible.builtin.uri:
-    url: "{{ grafana_api }}/apis/provisioning.grafana.app/v0alpha1/namespaces/default/repositories/{{ grafana_dashboards_repository }}"
+    url: "{{ grafana_repositories_api }}/{{ grafana_dashboards_repository }}"
     method: DELETE
     url_username: "{{ grafana_admin_user }}"
     url_password: "{{ grafana_admin_password }}"
@@ -38,7 +38,7 @@
 
 - name: Wait until it is gone
   ansible.builtin.uri:
-    url: "{{ grafana_api }}/apis/provisioning.grafana.app/v0alpha1/namespaces/default/repositories/{{ grafana_dashboards_repository }}"
+    url: "{{ grafana_repositories_api }}/{{ grafana_dashboards_repository }}"
     url_username: "{{ grafana_admin_user }}"
     url_password: "{{ grafana_admin_password }}"
     force_basic_auth: true
@@ -52,7 +52,7 @@
 
 - name: Create the dashboards' repository
   ansible.builtin.uri:
-    url: "{{ grafana_api }}/apis/provisioning.grafana.app/v0alpha1/namespaces/default/repositories"
+    url: "{{ grafana_repositories_api }}"
     method: POST
     url_username: "{{ grafana_admin_user }}"
     url_password: "{{ grafana_admin_password }}"
@@ -71,7 +71,7 @@
 
 - name: Bring the dashboards' repository in line
   ansible.builtin.uri:
-    url: "{{ grafana_api }}/apis/provisioning.grafana.app/v0alpha1/namespaces/default/repositories/{{ grafana_dashboards_repository }}"
+    url: "{{ grafana_repositories_api }}/{{ grafana_dashboards_repository }}"
     method: PUT
     url_username: "{{ grafana_admin_user }}"
     url_password: "{{ grafana_admin_password }}"

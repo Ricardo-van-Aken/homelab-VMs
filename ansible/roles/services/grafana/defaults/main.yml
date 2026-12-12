@@ -68,6 +68,8 @@ grafana_http_port: 3000
 
 # Grafana itself, for this role's own requests.
 grafana_api: "http://127.0.0.1:{{ grafana_http_port }}"
+grafana_repositories_api: >-
+  {{ grafana_api }}/apis/provisioning.grafana.app/v0alpha1/namespaces/default/repositories
 
 # The dashboards are this role's files/dashboards. A directory there is a
 # folder in Grafana, named in its _folder.json. Grafana shows them all as
