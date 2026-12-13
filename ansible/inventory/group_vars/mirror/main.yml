@@ -32,12 +32,6 @@ forgejo_extra_env:
   FORGEJO__service_0X2E_explore__DISABLE_USERS_PAGE: "true"
   FORGEJO__other__SHOW_FOOTER_VERSION: "false"
 
-# Organisations repositories can be pushed into, beside the admin's own.
-# TODO: name yours, public so visitors see it.
-# forgejo_organisations:
-#   - name: <string>
-#     visibility: public
-
 # The admin account, which also receives what is pushed.
 # SECRET: in secrets.sops.yaml.
 # TODO: write both with `sops edit`; without them the role makes no account.

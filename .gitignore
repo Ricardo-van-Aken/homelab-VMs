@@ -4,6 +4,7 @@ collections/
 .ansible/
 .reports/
 .vault_pass
+__pycache__/
 
 # OpenTofu: downloaded providers, and the state, which holds everything
 # OpenTofu knows about the account. The lock file is committed.

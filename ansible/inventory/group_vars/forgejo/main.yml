@@ -14,16 +14,23 @@ forgejo_admin_user: sysadmin
 # forgejo_admin_email: <email address>
 # forgejo_admin_password: <string, 8 characters or more>
 
-# Regular accounts, created once with the given password. Each needs its own
+# Regular accounts, created once with the given password. Each has a short
+# handle, which ties its name to its address and password, and its own
 # address.
+# SECRET: in names.sops.yaml, which OpenTofu reads too and writes to its
+# state. No credential goes in that file.
+# Its keys are in docs/services/git.md.
+# forgejo_accounts:
+#   <handle>:
+#     name: <account name>
 # SECRET: in secrets.sops.yaml.
-# forgejo_users:
-#   - name: <string>
+# forgejo_account_secrets:
+#   <handle>:
 #     email: <email address>
 #     password: <string, 8 characters or more>
-
-# Organisations, made once, with their owners from the accounts above.
-# TODO: name yours and its owners.
-# forgejo_organisations:
-#   - name: <string>
-#     owners: [<account>]
+forgejo_users: >-
+  {%- set users = [] -%}
+  {%- for handle, account in forgejo_accounts | dictsort -%}
+    {%- set _ = users.append({'name': account.name} | combine(forgejo_account_secrets[handle])) -%}
+  {%- endfor -%}
+  {{ users }}

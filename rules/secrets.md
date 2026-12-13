@@ -7,8 +7,14 @@ writing it to the maintainer (`sops edit <file>`).
 | Secret | File |
 |---|---|
 | of a group or host | `secrets.sops.yaml` in its directory under `ansible/inventory/group_vars/` or `host_vars/` |
-| the domain, the home's public address and the SSH public keys | `group_vars/all/identity.sops.yaml`, which holds nothing else |
-| only OpenTofu needs | `terraform/secrets/*.sops.yaml`, with its keys in the `.example.yaml` beside it |
+| the domain, the home's public address and the SSH public keys | `group_vars/all/identity.sops.yaml` |
+| a name OpenTofu puts in a resource | `names.sops.yaml`: beside the group's `secrets.sops.yaml` when Ansible needs it too, otherwise in `terraform/secrets/` |
+| a credential only OpenTofu needs | `terraform/secrets/credentials.sops.yaml` |
+
+* OpenTofu writes `identity.sops.yaml` and every `names.sops.yaml` to its
+  state: no credential goes in them.
+* The keys of a file in `terraform/secrets/` are in the `.example.yaml`
+  beside it.
 
 * A group or host gets a directory with its first secret: `<name>.yml`
   becomes `<name>/main.yml`.

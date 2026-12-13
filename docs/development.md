@@ -26,7 +26,7 @@ conventions are in [`rules/`](../rules/), indexed in
 ├── terraform/
 │   ├── stacks/              one directory per purpose, each applied on its own
 │   ├── modules/             building blocks the stacks share
-│   └── secrets/             what OpenTofu logs in with, encrypted with SOPS
+│   └── secrets/             what only OpenTofu needs, encrypted with SOPS
 ├── docker/                  images, one directory per tool
 │   └── ansible/             analysis, runtime, molecule-target
 ├── docs/                    guides; one per service in services/
@@ -111,7 +111,7 @@ In the order the playbook runs them.
 | sunshine | Sunshine .deb, config, apps, user service; web UI behind Caddy |
 | caddy | reverse proxy with HTTPS (Let's Encrypt, DNS challenge), one site file per service; pulled in by the web service roles |
 | jellyfin | Jellyfin compose stack, GPU node; wizard, libraries, users via API |
-| forgejo | Forgejo compose stack (sqlite, closed registration, admin, users and organisations); optionally read-only for everyone but the listed addresses |
+| forgejo | Forgejo compose stack (sqlite, closed registration, admin and users); optionally read-only for everyone but the listed addresses |
 | samba | SMB shares of the mounted media datasets |
 | mealie | Mealie behind a Caddy proxy that signs the LAN in as one shared account; admin takeover, accounts and public access via API |
 | pihole | Pi-hole compose stack with local records from the inventory, admin UI behind Caddy; frees port 53 from systemd-resolved |
