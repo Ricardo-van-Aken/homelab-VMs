@@ -65,7 +65,7 @@ guide.
 * [SOPS](https://github.com/getsops/sops) and
   [age](https://github.com/FiloSottile/age), for the secrets.
 * [OpenTofu](https://opentofu.org/docs/intro/install/) 1.13.9,
-  only for the rented servers.
+  only for the rented servers and the Forgejo organisation.
 
 ## Full setup
 

@@ -54,7 +54,8 @@ The `main.yml` next to each file says what every value is, under a
 | `group_vars/all/secrets.sops.yaml` | `caddy_acme_email`, `caddy_dns_token`, `homelab_monitoring_tokens` |
 | `group_vars/pihole/secrets.sops.yaml` | `pihole_web_password` |
 | `group_vars/wireguard/secrets.sops.yaml` | `wireguard_admin_password` |
-| `group_vars/forgejo/secrets.sops.yaml` | `forgejo_admin_email`, `forgejo_admin_password`, `forgejo_users` |
+| `group_vars/forgejo/names.sops.yaml` | `forgejo_accounts`. OpenTofu writes it to its state, so no credential goes in this file |
+| `group_vars/forgejo/secrets.sops.yaml` | `forgejo_admin_email`, `forgejo_admin_password`, `forgejo_account_secrets` |
 | `group_vars/mirror/secrets.sops.yaml` | `forgejo_admin_email`, `forgejo_admin_password`, of the public mirror |
 | `group_vars/jellyfin/secrets.sops.yaml` | `jellyfin_admin_password`, `jellyfin_users` |
 | `group_vars/samba/secrets.sops.yaml` | `samba_password` |
@@ -65,8 +66,13 @@ The `main.yml` next to each file says what every value is, under a
 | `host_vars/minecraft-server1/secrets.sops.yaml` | `minecraft_public_name`, the name players connect to |
 | `host_vars/minecraft-server1-egress/secrets.sops.yaml` | `egress_netbird_management_url`, `egress_netbird_setup_key`, from the NetBird network's operator |
 
-Only OpenTofu needs `terraform/secrets/credentials.sops.yaml`; the
-`.example.yaml` beside it shows what goes in.
+Only OpenTofu needs the files in `terraform/secrets/`; the `.example.yaml`
+beside each shows what goes in.
+
+| File, under `terraform/secrets/` | Holds |
+|---|---|
+| `credentials.sops.yaml` | `hcloud_token`, `forgejo_token`: what OpenTofu logs in with. It never writes them down |
+| `names.sops.yaml` | `forgejo_organisation`. OpenTofu writes it to its state, so no credential goes in this file |
 
 ## Optional: an SSH key kept in the repository
 

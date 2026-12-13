@@ -13,6 +13,3 @@ provisioner:
           - name: tester
             email: tester@localhost
             password: molecule-test-only
-        forgejo_organisations:
-          - name: testers
-            owners: [tester]

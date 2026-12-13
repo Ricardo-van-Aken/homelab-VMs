@@ -1,0 +1,20 @@
+forgejo_accounts:
+    own-user:
+        name: ENC[AES256_GCM,data:3kZYm54S3GUc0L/jST3v0g==,iv:16ncUKkOaf5Dc2IykKeQmtC+0QD2y0CpMpMl9jbzSmc=,tag:OP7ms0TzqMfBXCYGDCqcAA==,type:str]
+        ssh_keys_authorized: ENC[AES256_GCM,data:2uuVhg==,iv:ShB5bdU+4VwFB7HgDaogTrxs+2MloWoFSahXM51Qm4k=,tag:tAe/E1hv1LrqSifzHtO0Ag==,type:bool]
+        ssh_keys: []
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBwQnIrV1plcWhwa2tNOVg4
+            WVo4RC9ZYlB2V09tVVFnQm9HVFJseTFTOTBNCk0wcWkvcEk0OFhWREV4S1U1Z3dl
+            YWZJUEpjZHFock0ybmJYOTgxNGhwYnMKLS0tIGVGSS8rTy9OLzYrZytCcXMwSGh5
+            Y010Ri9qekJ2cmxQM1NkSjFoZ0kvQnMKjHZl2EiNKmZDcAZFgXfYR5b0iIHdPizS
+            Z+WuG6GURDic8Uedp+qgHWM4PEZPFTw/6mNbplZfGrEATWbehB4kBw==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age18fcxx0vceey8e7m6dzyyzyjks6geq97cq3rezglmgpakclncf4ms9hvu83
+    lastmodified: "2026-12-13T21:15:08Z"
+    mac: ENC[AES256_GCM,data:s1u1hf5/CfaMY5T9tnyc6ZYqqH8c+krbqzIayckwacuQP9B2gFv7d+Sr+Nj2V9zOHoVaisqQTqMZYyQxYazUmWnknBAgTErQ9EgZFAhmybSfM5UN0a1mL1PwGueRPL0sRjj602PyoifhUwIta850H2335dvliQaectYnCaGWVSU=,iv:qwXmIvlzd683xhQKBwo7RpKyJNNADNLG8mjA1QIUDeI=,tag:DRSSKSaoIhv/erKoXpSKeQ==,type:str]
+    unencrypted_suffix: _unencrypted
+    version: 3.13.3

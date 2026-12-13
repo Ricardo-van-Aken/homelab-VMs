@@ -66,22 +66,3 @@
 
 - name: The regular users
   ansible.builtin.import_tasks: users.yml
-
-- name: Check the organisations
-  ansible.builtin.assert:
-    that:
-      - forgejo_admin_password | length > 0
-      - item.name is match('\A[A-Za-z0-9][A-Za-z0-9._-]*\Z')
-      - item.visibility | default('private') in ['private', 'limited', 'public']
-    fail_msg: >-
-      forgejo_organisations needs forgejo_admin_password, and for every entry
-      a name of letters, digits, dash, underscore and dot, and a visibility
-      of private, limited or public
-  loop: "{{ forgejo_organisations }}"
-
-- name: Set up the organisations
-  ansible.builtin.include_tasks: organisation.yml
-  loop: "{{ forgejo_organisations }}"
-  loop_control:
-    loop_var: forgejo_organisation
-    label: "{{ forgejo_organisation.name }}"

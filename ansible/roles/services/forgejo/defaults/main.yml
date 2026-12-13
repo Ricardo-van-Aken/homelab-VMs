@@ -44,18 +44,6 @@ forgejo_users: []
 #    email: ...
 #    password: ...
 
-# Organisations, made once; the listed users are added as owners. Needs
-# forgejo_admin_password.
-#   - name: homelab
-#     full_name: Homelab   # optional
-#     visibility: private  # who sees it: private (its members), limited
-#                          # (anyone signed in) or public; default private
-#     owners: [alice]
-forgejo_organisations: []
-
 # The addresses that may sign in, use the API and push, through Caddy.
 # Everyone else only reads and clones. Empty: everyone may do all of it.
 forgejo_trusted_addresses: []  # e.g. [10.0.1.110]
-
-# Forgejo itself, for this role's own requests.
-forgejo_api: "http://127.0.0.1:{{ forgejo_http_port }}/api/v1"
