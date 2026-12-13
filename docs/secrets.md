@@ -54,7 +54,7 @@ The `main.yml` next to each file says what every value is, under a
 | `group_vars/all/secrets.sops.yaml` | `caddy_acme_email`, `caddy_dns_token`, `homelab_monitoring_tokens` |
 | `group_vars/pihole/secrets.sops.yaml` | `pihole_web_password` |
 | `group_vars/wireguard/secrets.sops.yaml` | `wireguard_admin_password` |
-| `group_vars/forgejo/names.sops.yaml` | `forgejo_accounts`. OpenTofu writes it to its state, so no credential goes in this file |
+| `group_vars/forgejo/names.sops.yaml` | `forgejo_accounts`. No credentials: OpenTofu keeps this file's content |
 | `group_vars/forgejo/secrets.sops.yaml` | `forgejo_admin_email`, `forgejo_admin_password`, `forgejo_account_secrets` |
 | `group_vars/mirror/secrets.sops.yaml` | `forgejo_admin_email`, `forgejo_admin_password`, of the public mirror |
 | `group_vars/jellyfin/secrets.sops.yaml` | `jellyfin_admin_password`, `jellyfin_users` |
@@ -71,8 +71,8 @@ beside each shows what goes in.
 
 | File, under `terraform/secrets/` | Holds |
 |---|---|
-| `credentials.sops.yaml` | `hcloud_token`, `forgejo_token`: what OpenTofu logs in with. It never writes them down |
-| `names.sops.yaml` | `forgejo_organisation`. OpenTofu writes it to its state, so no credential goes in this file |
+| `credentials.sops.yaml` | `hcloud_token`, `forgejo_token`: what OpenTofu logs in with |
+| `names.sops.yaml` | `forgejo_organisation`. No credentials: OpenTofu keeps this file's content |
 
 ## Optional: an SSH key kept in the repository
 

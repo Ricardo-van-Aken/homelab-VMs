@@ -11,7 +11,7 @@ another.
 | `stacks/dns` | the domain's Domain Name System (DNS) zone at Hetzner, taken over as it is, and the records kept by hand |
 | `stacks/ssh-keys` | your public SSH keys at Hetzner, which it puts on a new server; a key can be there only once, so every stack that rents a server looks them up here |
 | `stacks/minecraft` | the bucket for the Minecraft backups, and two servers, each with its firewall and its name under the domain: the relay and the standby ([Minecraft](services/minecraft.md)) |
-| `stacks/git` | nothing rented: the organisation on the LAN's Forgejo, its repositories and your account's SSH keys ([Git](services/git.md)) |
+| `stacks/git` | nothing rented: what is on the LAN's Forgejo ([Git](services/git.md)) |
 
 ## Before the first run
 
